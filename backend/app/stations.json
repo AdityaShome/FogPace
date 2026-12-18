@@ -1,0 +1,4 @@
+[
+  {"station_id": "S1", "name": "Bengaluru HAL (Open-Meteo point)", "lat": 12.9500, "lng": 77.6680},
+  {"station_id": "S2", "name": "Kempegowda Airport (Open-Meteo point)", "lat": 13.1986, "lng": 77.7066}
+]

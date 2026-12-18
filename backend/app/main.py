@@ -1,0 +1,203 @@
+import time
+import uuid
+from typing import Literal, Optional
+
+from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from fogpace_core import fuse_rider, nudge, roster as core_roster, safe_pace
+from fogpace_core import band_to_vis_m
+
+from . import live, service, zones_api
+from .auth import require
+from .store import make_store
+
+app = FastAPI(title="FogPace API", version="0.1.0")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+store = make_store()
+app.include_router(zones_api.router)
+app.include_router(live.router)
+SPEED_STOPPED_KMH = 5.0
+
+
+def coarse(x, step=0.005):
+    """Round a coordinate to a ~500 m grid so a stored report cannot pinpoint a rider."""
+    return round(round(x / step) * step, 3)
+
+
+# Errors follow the contract: {error, message} with 400, 401 or 403.
+@app.exception_handler(StarletteHTTPException)
+async def http_err(_, exc):
+    return JSONResponse({"error": {400: "bad_request", 401: "unauthorized", 403: "forbidden"}.get(exc.status_code, "error"),
+                         "message": str(exc.detail)}, status_code=exc.status_code)
+
+
+@app.exception_handler(RequestValidationError)
+async def val_err(_, exc):
+    return JSONResponse({"error": "bad_request", "message": str(exc.errors()[0]["msg"])}, status_code=400)
+
+
+class ReportIn(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+    vis_class: Literal["clear", "lt200", "lt50"]
+    speed_kmh: float = Field(ge=0)
+    ts: Optional[str] = None
+
+
+class RosterIn(BaseModel):
+    slots: list[str] = Field(min_length=1)
+    officer_ids: list[str] = Field(min_length=1)
+    weights: Optional[dict[str, float]] = None
+    tier_overrides: Optional[dict[str, Literal["standard", "sensitive", "restricted"]]] = None
+    officer_weights: Optional[dict[str, Optional[dict[str, float]]]] = None   # per officer, request only
+
+
+WEIGHT_KEYS = {"age", "health", "skill", "freshness"}
+
+
+def check_weights(w):
+    """Own weights for one officer: known keys, each 0..1, at least one above 0."""
+    if w is None:
+        return None
+    if not w or set(w) - WEIGHT_KEYS:
+        raise ValueError("weights may only contain age, health, skill, freshness")
+    if any(v < 0 or v > 1 for v in w.values()):
+        raise ValueError("each weight must be between 0 and 1")
+    if sum(w.values()) <= 0:
+        raise ValueError("at least one weight must be above 0")
+    return w
+
+
+class OfficerWeightsIn(BaseModel):
+    weights: Optional[dict[str, float]] = None      # null clears the officer's own weights
+
+
+class DecisionIn(BaseModel):
+    action: Literal["approve", "dismiss"]
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+@app.post("/reports", status_code=202)
+def post_report(r: ReportIn, _=Depends(require("rider"))):
+    if r.speed_kmh > SPEED_STOPPED_KMH:  # server-side check of the 'only when stopped' rule
+        raise HTTPException(400, "Reports are accepted only when stopped")
+    j = service.nearest_junction(store, r.lat, r.lng)
+    rid, exp = store.put_report(j["junction_id"], r.vis_class, lat=coarse(r.lat), lng=coarse(r.lng))
+    return {"report_id": rid, "expires_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(exp))}
+
+
+@app.get("/rider/advice")
+def rider_advice(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le=180),
+                 speed_kmh: float = Query(0, ge=0), _=Depends(require("rider"))):
+    j = service.nearest_junction(store, lat, lng)
+    st = service.state_for(store, j)
+    pace = safe_pace(band_to_vis_m(st["band"]))
+    kmh = nudge(pace["max_kmh"], speed_kmh)
+    if pace["hold"]:
+        note = "Very dense fog: hold if you can do so safely. ETA is uncertain."
+    elif st["band"] == "none":
+        note = "No fog reported near you."
+    else:
+        note = f"{st['band'].replace('_', ' ').title()} {st['label'].replace('_', '/')} ahead; ETA includes a fog slowdown."
+    return {"junction_id": j["junction_id"], "band": st["band"], "label": st["label"],
+            "safe_pace_kmh": kmh, "hold": pace["hold"], "eta_note": note, "provenance": st["provenance"]}
+
+
+@app.get("/rider/reports")
+def rider_reports(_=Depends(require("rider"))):
+    """Fog reports from the last 15 minutes: approximate location, level and age only. No rider IDs, no trails."""
+    return store.recent_reports()
+
+
+@app.get("/rider/junctions")
+def rider_junctions(_=Depends(require("rider"))):
+    """Fog status per junction for the rider map. Aggregates only: no officers, no other riders."""
+    out = []
+    for j in store.list_junctions():
+        st = service.state_for(store, j)
+        out.append({"id": j["junction_id"], "name": j["name"], "lat": j["lat"], "lng": j["lng"],
+                    "band": st["band"], "label": st["label"], "provenance": st["provenance"]})
+    return out
+
+
+@app.get("/junctions")
+def junctions(_=Depends(require("police"))):
+    out = []
+    for j in store.list_junctions():
+        jid = j["junction_id"]
+        st = service.state_for(store, j)
+        out.append({"id": jid, "name": j["name"], "lat": j["lat"], "lng": j["lng"],
+                    "hazard": st["score"], "band": st["band"], "label": st["label"],
+                    "reports": st["n_reports"], "oldest_report_s": st["oldest_report_s"],
+                    "station_km": st["station_km"], "provenance": st["provenance"]})
+    return out
+
+
+@app.post("/roster")
+def post_roster(body: RosterIn, _=Depends(require("police"))):
+    by_id = {o["id"]: o for o in store.list_officers()}
+    unknown = [i for i in body.officer_ids if i not in by_id]
+    if unknown:
+        raise HTTPException(400, f"Unknown officer ids: {unknown}")
+    officers = [by_id[i] for i in body.officer_ids]
+    try:
+        scores = service.junction_scores(store, body.slots)
+        ow = {k: check_weights(v) for k, v in (body.officer_weights or {}).items()}
+        result = core_roster(officers, scores, body.slots, body.weights, body.tier_overrides, ow)
+    except (ValueError, KeyError) as e:
+        raise HTTPException(400, str(e))
+    rid = "r_" + uuid.uuid4().hex[:6]
+    result = {"roster_id": rid, **result}
+    store.put_roster(rid, result, time.time())
+    return result
+
+
+@app.get("/alerts")
+def alerts(_=Depends(require("police"))):
+    return [{k: a[k] for k in ("id", "junction_id", "band", "swap", "status")} for a in store.list_alerts()]
+
+
+@app.post("/alerts/{alert_id}/decision")
+def decide(alert_id: str, body: DecisionIn, _=Depends(require("police"))):
+    a = store.get_alert(alert_id)
+    if not a:
+        raise HTTPException(400, "Unknown alert")
+    if a["status"] != "pending":
+        raise HTTPException(400, f"Alert already {a['status']}")
+    status = "approved" if body.action == "approve" else "dismissed"
+    store.update_alert(alert_id, status, time.time())
+    return {"status": status}
+
+
+@app.get("/officers")
+def officers(_=Depends(require("police"))):
+    return [{**{k: o[k] for k in ("id", "name", "tier", "skill", "exposure_today")}, "weights": o.get("weights")}
+            for o in store.list_officers()]
+
+
+@app.put("/officers/{officer_id}/weights")
+def set_officer_weights(officer_id: str, body: OfficerWeightsIn, _=Depends(require("police"))):
+    """Save an officer's own fitness weights (their role changed). null clears them."""
+    if officer_id not in {o["id"] for o in store.list_officers()}:
+        raise HTTPException(400, "Unknown officer")
+    try:
+        w = check_weights(body.weights)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    o = store.set_officer_weights(officer_id, w)
+    return {"id": officer_id, "weights": o.get("weights")}
+
+
+@app.post("/internal/fusion")  # EventBridge-style trigger; Lambda handler in production
+def fusion(_=Depends(require("police"))):
+    service.run_fusion(store)
+    return {"junctions": len(store.junction_state)}

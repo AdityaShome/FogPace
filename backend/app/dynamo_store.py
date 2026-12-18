@@ -1,0 +1,156 @@
+"""DynamoDB-backed store: same methods as MemoryStore, tables from infra/template.yaml.
+
+Table names come from env vars set by the SAM template. DynamoDB has no float
+type, so values are converted to/from Decimal at the boundary."""
+import json
+import os
+import time
+import uuid
+from decimal import Decimal
+
+REPORT_TTL_S = 15 * 60
+LIVE_TTL_S = 120
+
+
+def to_ddb(x):
+    return json.loads(json.dumps(x), parse_float=Decimal)
+
+
+def from_ddb(x):
+    if isinstance(x, Decimal):
+        return int(x) if x == x.to_integral_value() else float(x)
+    if isinstance(x, dict):
+        return {k: from_ddb(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [from_ddb(v) for v in x]
+    return x
+
+
+class DynamoStore:
+    def __init__(self, resource=None):
+        if resource is None:
+            import boto3
+            resource = boto3.resource("dynamodb")
+        t = lambda env: resource.Table(os.environ[env])
+        self.t_junctions, self.t_reports = t("T_JUNCTIONS"), t("T_REPORTS")
+        self.t_station, self.t_state = t("T_STATION_OBS"), t("T_JUNCTION_STATE")
+        self.t_officers, self.t_rosters, self.t_alerts = t("T_OFFICERS"), t("T_ROSTERS"), t("T_ALERTS")
+        self.t_live = resource.Table(os.environ["T_LIVE_RIDERS"]) if os.environ.get("T_LIVE_RIDERS") else None
+
+    def _scan(self, table, **kw):
+        items, resp = [], table.scan(**kw)
+        items += resp["Items"]
+        while "LastEvaluatedKey" in resp:
+            resp = table.scan(ExclusiveStartKey=resp["LastEvaluatedKey"], **kw)
+            items += resp["Items"]
+        return [from_ddb(i) for i in items]
+
+    # reports (DynamoDB TTL on expires_at; reads still filter, TTL deletes lazily)
+    def put_report(self, junction_id, vis_class, now=None, lat=None, lng=None):
+        now = now or time.time()
+        rid = "rep_" + uuid.uuid4().hex[:10]
+        item = {"junction_id": junction_id, "ts": now, "report_id": rid, "vis_class": vis_class,
+                "expires_at": int(now + REPORT_TTL_S)}
+        if lat is not None:
+            item.update(lat=lat, lng=lng)       # already coarsened by the caller
+        self.t_reports.put_item(Item=to_ddb(item))
+        return rid, now + REPORT_TTL_S
+
+    def live_reports(self, junction_id, now=None):
+        from boto3.dynamodb.conditions import Key
+        now = now or time.time()
+        resp = self.t_reports.query(KeyConditionExpression=Key("junction_id").eq(junction_id)
+                                    & Key("ts").gt(Decimal(str(now - REPORT_TTL_S))))
+        return [{"vis_class": i["vis_class"], "age_s": now - float(i["ts"])} for i in resp["Items"]]
+
+    def recent_reports(self, now=None):
+        now = now or time.time()
+        return [{"lat": i["lat"], "lng": i["lng"], "vis_class": i["vis_class"], "age_s": now - i["ts"]}
+                for i in self._scan(self.t_reports) if i["expires_at"] > now and "lat" in i]
+
+    # live riders (opt-in; keyed by session, TTL attribute expires_at; reads still filter)
+    def put_live(self, session, label, lat, lng, speed_kmh, now=None):
+        now = now or time.time()
+        self.t_live.put_item(Item=to_ddb({"session": session, "label": label, "lat": lat, "lng": lng,
+                                          "speed_kmh": speed_kmh, "updated_at": now,
+                                          "expires_at": int(now + LIVE_TTL_S)}))
+
+    def delete_live(self, session):
+        self.t_live.delete_item(Key={"session": session})
+
+    def list_live(self, now=None):
+        now = now or time.time()
+        return [i for i in self._scan(self.t_live) if i["updated_at"] + LIVE_TTL_S > now]
+
+    # stations
+    def put_station_obs(self, station_id, vis_m, rh, pm25, ts=None):
+        self.t_station.put_item(Item=to_ddb({"station_id": station_id, "ts": ts or time.time(),
+                                             "vis_m": vis_m, "rh": rh, "pm25": pm25}))
+
+    def latest_station(self, station_id):
+        from boto3.dynamodb.conditions import Key
+        r = self.t_station.query(KeyConditionExpression=Key("station_id").eq(station_id),
+                                 ScanIndexForward=False, Limit=1)
+        return from_ddb(r["Items"][0]) if r["Items"] else None
+
+    # junctions / officers
+    def list_junctions(self):
+        return self._scan(self.t_junctions)
+
+    def list_officers(self):
+        return self._scan(self.t_officers)
+
+    def set_officer_weights(self, oid, weights):
+        if weights is None:
+            self.t_officers.update_item(Key={"id": oid}, UpdateExpression="REMOVE weights")
+        else:
+            self.t_officers.update_item(Key={"id": oid}, UpdateExpression="SET weights = :w",
+                                        ExpressionAttributeValues={":w": to_ddb(weights)})
+        return next(o for o in self.list_officers() if o["id"] == oid)
+
+    # junction_state
+    def get_junction_state(self, jid):
+        r = self.t_state.get_item(Key={"junction_id": jid}).get("Item")
+        return from_ddb(r) if r else None
+
+    def put_junction_state(self, jid, st):
+        self.t_state.put_item(Item=to_ddb({**st, "junction_id": jid}))
+
+    # rosters: payload kept as a JSON string
+    def put_roster(self, rid, payload, created_at):
+        self.t_rosters.put_item(Item={"roster_id": rid, "payload": json.dumps(payload),
+                                      "created_at": Decimal(str(created_at))})
+
+    def latest_roster(self):
+        items = self._scan(self.t_rosters)
+        return json.loads(max(items, key=lambda r: r["created_at"])["payload"]) if items else None
+
+    # alerts
+    def list_alerts(self):
+        return [self._alert(a) for a in self._scan(self.t_alerts)]
+
+    def get_alert(self, aid):
+        r = self.t_alerts.get_item(Key={"alert_id": aid}).get("Item")
+        return self._alert(from_ddb(r)) if r else None
+
+    @staticmethod
+    def _alert(a):
+        a = dict(a)
+        a["id"] = a.pop("alert_id", a.get("id"))
+        return a
+
+    def open_alert_for(self, junction_id):
+        return next((a for a in self.list_alerts() if a["junction_id"] == junction_id and a["status"] == "pending"), None)
+
+    def put_alert(self, junction_id, band, swap):
+        aid = "al_" + uuid.uuid4().hex[:8]
+        self.t_alerts.put_item(Item=to_ddb({"alert_id": aid, "junction_id": junction_id, "band": band,
+                                            "swap": swap, "status": "pending"}))
+        return {"id": aid, "junction_id": junction_id, "band": band, "swap": swap,
+                "status": "pending", "decided_at": None}
+
+    def update_alert(self, aid, status, decided_at):
+        self.t_alerts.update_item(Key={"alert_id": aid},
+                                  UpdateExpression="SET #s = :s, decided_at = :d",
+                                  ExpressionAttributeNames={"#s": "status"},
+                                  ExpressionAttributeValues={":s": status, ":d": Decimal(str(decided_at))})

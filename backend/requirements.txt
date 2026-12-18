@@ -1,0 +1,5 @@
+fastapi>=0.110
+httpx>=0.27
+mangum>=0.17
+# boto3 is in the Lambda runtime; add it here for local DynamoStore use.
+# The core engine ships as a Lambda layer (see infra/template.yaml); locally: pip install -e ../core

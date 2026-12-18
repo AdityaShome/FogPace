@@ -1,0 +1,18 @@
+[project]
+name = "fogpace-core"
+version = "0.1.0"
+description = "Pure-Python FogPace engine: fusion, hazard, roster, safe pace, live alerts. No AWS."
+requires-python = ">=3.10"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["fogpace_core*"]
+
+[tool.setuptools.package-data]
+fogpace_core = ["sim/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

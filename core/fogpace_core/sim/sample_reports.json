@@ -1,0 +1,3202 @@
+[
+ {
+  "rider": "R001",
+  "junction_id": "J20",
+  "vis_class": "lt200",
+  "lat": 12.96538,
+  "lng": 77.60293,
+  "age_s": 599
+ },
+ {
+  "rider": "R002",
+  "junction_id": "J10",
+  "vis_class": "clear",
+  "lat": 12.92285,
+  "lng": 77.59344,
+  "age_s": 10
+ },
+ {
+  "rider": "R003",
+  "junction_id": "J28",
+  "vis_class": "clear",
+  "lat": 13.20569,
+  "lng": 77.70994,
+  "age_s": 91
+ },
+ {
+  "rider": "R004",
+  "junction_id": "J10",
+  "vis_class": "clear",
+  "lat": 12.91936,
+  "lng": 77.59895,
+  "age_s": 108
+ },
+ {
+  "rider": "R005",
+  "junction_id": "J28",
+  "vis_class": "clear",
+  "lat": 13.19181,
+  "lng": 77.71497,
+  "age_s": 601
+ },
+ {
+  "rider": "R006",
+  "junction_id": "J10",
+  "vis_class": "clear",
+  "lat": 12.92244,
+  "lng": 77.59474,
+  "age_s": 533
+ },
+ {
+  "rider": "R007",
+  "junction_id": "J23",
+  "vis_class": "lt50",
+  "lat": 13.03966,
+  "lng": 77.51022,
+  "age_s": 150
+ },
+ {
+  "rider": "R008",
+  "junction_id": "J22",
+  "vis_class": "lt50",
+  "lat": 13.09477,
+  "lng": 77.5853,
+  "age_s": 611
+ },
+ {
+  "rider": "R009",
+  "junction_id": "J21",
+  "vis_class": "lt50",
+  "lat": 13.05457,
+  "lng": 77.61509,
+  "age_s": 297
+ },
+ {
+  "rider": "R010",
+  "junction_id": "J12",
+  "vis_class": "clear",
+  "lat": 13.03993,
+  "lng": 77.54402,
+  "age_s": 625
+ },
+ {
+  "rider": "R011",
+  "junction_id": "J20",
+  "vis_class": "lt200",
+  "lat": 12.97349,
+  "lng": 77.60565,
+  "age_s": 555
+ },
+ {
+  "rider": "R012",
+  "junction_id": "J6",
+  "vis_class": "lt200",
+  "lat": 12.96901,
+  "lng": 77.57224,
+  "age_s": 172
+ },
+ {
+  "rider": "R013",
+  "junction_id": "J2",
+  "vis_class": "lt50",
+  "lat": 13.00522,
+  "lng": 77.70191,
+  "age_s": 790
+ },
+ {
+  "rider": "R014",
+  "junction_id": "J1",
+  "vis_class": "clear",
+  "lat": 12.91453,
+  "lng": 77.61699,
+  "age_s": 162
+ },
+ {
+  "rider": "R015",
+  "junction_id": "J19",
+  "vis_class": "lt200",
+  "lat": 12.95145,
+  "lng": 77.63453,
+  "age_s": 114
+ },
+ {
+  "rider": "R016",
+  "junction_id": "J26",
+  "vis_class": "clear",
+  "lat": 12.8893,
+  "lng": 77.59224,
+  "age_s": 125
+ },
+ {
+  "rider": "R017",
+  "junction_id": "J12",
+  "vis_class": "clear",
+  "lat": 13.02983,
+  "lng": 77.53483,
+  "age_s": 372
+ },
+ {
+  "rider": "R018",
+  "junction_id": "J21",
+  "vis_class": "lt50",
+  "lat": 13.04705,
+  "lng": 77.60998,
+  "age_s": 802
+ },
+ {
+  "rider": "R019",
+  "junction_id": "J28",
+  "vis_class": "clear",
+  "lat": 13.19297,
+  "lng": 77.71049,
+  "age_s": 177
+ },
+ {
+  "rider": "R020",
+  "junction_id": "J11",
+  "vis_class": "clear",
+  "lat": 12.92146,
+  "lng": 77.55657,
+  "age_s": 746
+ },
+ {
+  "rider": "R021",
+  "junction_id": "J20",
+  "vis_class": "lt200",
+  "lat": 12.96153,
+  "lng": 77.58872,
+  "age_s": 479
+ },
+ {
+  "rider": "R022",
+  "junction_id": "J7",
+  "vis_class": "lt200",
+  "lat": 12.97197,
+  "lng": 77.61349,
+  "age_s": 424
+ },
+ {
+  "rider": "R023",
+  "junction_id": "J24",
+  "vis_class": "clear",
+  "lat": 12.93611,
+  "lng": 77.5286,
+  "age_s": 585
+ },
+ {
+  "rider": "R024",
+  "junction_id": "J20",
+  "vis_class": "lt200",
+  "lat": 12.96042,
+  "lng": 77.60406,
+  "age_s": 332
+ },
+ {
+  "rider": "R025",
+  "junction_id": "J8",
+  "vis_class": "lt200",
+  "lat": 12.96339,
+  "lng": 77.64425,
+  "age_s": 244
+ },
+ {
+  "rider": "R026",
+  "junction_id": "J11",
+  "vis_class": "clear",
+  "lat": 12.93204,
+  "lng": 77.54123,
+  "age_s": 593
+ },
+ {
+  "rider": "R027",
+  "junction_id": "J14",
+  "vis_class": "lt50",
+  "lat": 12.98852,
+  "lng": 77.6742,
+  "age_s": 695
+ },
+ {
+  "rider": "R028",
+  "junction_id": "J13",
+  "vis_class": "lt200",
+  "lat": 13.02091,
+  "lng": 77.57987,
+  "age_s": 699
+ },
+ {
+  "rider": "R029",
+  "junction_id": "J24",
+  "vis_class": "clear",
+  "lat": 12.94119,
+  "lng": 77.53356,
+  "age_s": 66
+ },
+ {
+  "rider": "R030",
+  "junction_id": "J27",
+  "vis_class": "clear",
+  "lat": 13.03341,
+  "lng": 77.64484,
+  "age_s": 138
+ },
+ {
+  "rider": "R031",
+  "junction_id": "J11",
+  "vis_class": "clear",
+  "lat": 12.92345,
+  "lng": 77.55348,
+  "age_s": 492
+ },
+ {
+  "rider": "R032",
+  "junction_id": "J24",
+  "vis_class": "clear",
+  "lat": 12.93128,
+  "lng": 77.53617,
+  "age_s": 656
+ },
+ {
+  "rider": "R033",
+  "junction_id": "J4",
+  "vis_class": "lt200",
+  "lat": 12.95494,
+  "lng": 77.70411,
+  "age_s": 814
+ },
+ {
+  "rider": "R034",
+  "junction_id": "J14",
+  "vis_class": "lt50",
+  "lat": 13.00312,
+  "lng": 77.6589,
+  "age_s": 714
+ },
+ {
+  "rider": "R035",
+  "junction_id": "J6",
+  "vis_class": "clear",
+  "lat": 12.96844,
+  "lng": 77.58264,
+  "age_s": 479
+ },
+ {
+  "rider": "R036",
+  "junction_id": "J7",
+  "vis_class": "lt200",
+  "lat": 12.98053,
+  "lng": 77.59662,
+  "age_s": 432
+ },
+ {
+  "rider": "R037",
+  "junction_id": "J21",
+  "vis_class": "lt50",
+  "lat": 13.04642,
+  "lng": 77.61059,
+  "age_s": 282
+ },
+ {
+  "rider": "R038",
+  "junction_id": "J28",
+  "vis_class": "clear",
+  "lat": 13.19981,
+  "lng": 77.70692,
+  "age_s": 241
+ },
+ {
+  "rider": "R039",
+  "junction_id": "J28",
+  "vis_class": "clear",
+  "lat": 13.19485,
+  "lng": 77.70223,
+  "age_s": 496
+ },
+ {
+  "rider": "R040",
+  "junction_id": "J8",
+  "vis_class": "lt200",
+  "lat": 12.96078,
+  "lng": 77.64096,
+  "age_s": 27
+ },
+ {
+  "rider": "R041",
+  "junction_id": "J14",
+  "vis_class": "lt50",
+  "lat": 13.00808,
+  "lng": 77.66819,
+  "age_s": 381
+ },
+ {
+  "rider": "R042",
+  "junction_id": "J9",
+  "vis_class": "clear",
+  "lat": 12.9305,
+  "lng": 77.62646,
+  "age_s": 839
+ },
+ {
+  "rider": "R043",
+  "junction_id": "J13",
+  "vis_class": "lt200",
+  "lat": 13.01983,
+  "lng": 77.58387,
+  "age_s": 703
+ },
+ {
+  "rider": "R044",
+  "junction_id": "J16",
+  "vis_class": "lt200",
+  "lat": 12.93319,
+  "lng": 77.68687,
+  "age_s": 539
+ },
+ {
+  "rider": "R045",
+  "junction_id": "J19",
+  "vis_class": "lt200",
+  "lat": 12.96475,
+  "lng": 77.63534,
+  "age_s": 84
+ },
+ {
+  "rider": "R046",
+  "junction_id": "J28",
+  "vis_class": "clear",
+  "lat": 13.20482,
+  "lng": 77.71773,
+  "age_s": 545
+ },
+ {
+  "rider": "R047",
+  "junction_id": "J15",
+  "vis_class": "lt200",
+  "lat": 12.96035,
+  "lng": 77.75262,
+  "age_s": 224
+ },
+ {
+  "rider": "R048",
+  "junction_id": "J2",
+  "vis_class": "lt50",
+  "lat": 12.9995,
+  "lng": 77.70553,
+  "age_s": 134
+ },
+ {
+  "rider": "R049",
+  "junction_id": "J15",
+  "vis_class": "lt200",
+  "lat": 12.97642,
+  "lng": 77.75519,
+  "age_s": 144
+ },
+ {
+  "rider": "R050",
+  "junction_id": "J17",
+  "vis_class": "clear",
+  "lat": 12.91773,
+  "lng": 77.65162,
+  "age_s": 550
+ },
+ {
+  "rider": "R051",
+  "junction_id": "J19",
+  "vis_class": "lt200",
+  "lat": 12.95255,
+  "lng": 77.63993,
+  "age_s": 161
+ },
+ {
+  "rider": "R052",
+  "junction_id": "J22",
+  "vis_class": "lt50",
+  "lat": 13.10808,
+  "lng": 77.60007,
+  "age_s": 67
+ },
+ {
+  "rider": "R053",
+  "junction_id": "J23",
+  "vis_class": "lt200",
+  "lat": 13.03545,
+  "lng": 77.53028,
+  "age_s": 188
+ },
+ {
+  "rider": "R054",
+  "junction_id": "J4",
+  "vis_class": "lt200",
+  "lat": 12.95017,
+  "lng": 77.68944,
+  "age_s": 714
+ },
+ {
+  "rider": "R055",
+  "junction_id": "J2",
+  "vis_class": "lt50",
+  "lat": 12.99289,
+  "lng": 77.70039,
+  "age_s": 506
+ },
+ {
+  "rider": "R056",
+  "junction_id": "J27",
+  "vis_class": "lt200",
+  "lat": 13.0323,
+  "lng": 77.63674,
+  "age_s": 560
+ },
+ {
+  "rider": "R057",
+  "junction_id": "J3",
+  "vis_class": "lt50",
+  "lat": 13.03356,
+  "lng": 77.6066,
+  "age_s": 154
+ },
+ {
+  "rider": "R058",
+  "junction_id": "J21",
+  "vis_class": "lt50",
+  "lat": 13.03318,
+  "lng": 77.61027,
+  "age_s": 605
+ },
+ {
+  "rider": "R059",
+  "junction_id": "J24",
+  "vis_class": "clear",
+  "lat": 12.95061,
+  "lng": 77.52589,
+  "age_s": 33
+ },
+ {
+  "rider": "R060",
+  "junction_id": "J6",
+  "vis_class": "lt200",
+  "lat": 12.98429,
+  "lng": 77.56945,
+  "age_s": 448
+ },
+ {
+  "rider": "R061",
+  "junction_id": "J7",
+  "vis_class": "clear",
+  "lat": 12.96899,
+  "lng": 77.61783,
+  "age_s": 222
+ },
+ {
+  "rider": "R062",
+  "junction_id": "J12",
+  "vis_class": "lt50",
+  "lat": 13.03739,
+  "lng": 77.54621,
+  "age_s": 475
+ },
+ {
+  "rider": "R063",
+  "junction_id": "J25",
+  "vis_class": "clear",
+  "lat": 12.9208,
+  "lng": 77.48157,
+  "age_s": 577
+ },
+ {
+  "rider": "R064",
+  "junction_id": "J19",
+  "vis_class": "lt200",
+  "lat": 12.97043,
+  "lng": 77.64444,
+  "age_s": 123
+ },
+ {
+  "rider": "R065",
+  "junction_id": "J22",
+  "vis_class": "lt50",
+  "lat": 13.1048,
+  "lng": 77.60081,
+  "age_s": 122
+ },
+ {
+  "rider": "R066",
+  "junction_id": "J6",
+  "vis_class": "lt200",
+  "lat": 12.96924,
+  "lng": 77.58205,
+  "age_s": 443
+ },
+ {
+  "rider": "R067",
+  "junction_id": "J2",
+  "vis_class": "lt50",
+  "lat": 13.0107,
+  "lng": 77.70022,
+  "age_s": 280
+ },
+ {
+  "rider": "R068",
+  "junction_id": "J9",
+  "vis_class": "clear",
+  "lat": 12.92343,
+  "lng": 77.625,
+  "age_s": 284
+ },
+ {
+  "rider": "R069",
+  "junction_id": "J24",
+  "vis_class": "clear",
+  "lat": 12.93431,
+  "lng": 77.53704,
+  "age_s": 578
+ },
+ {
+  "rider": "R070",
+  "junction_id": "J7",
+  "vis_class": "lt200",
+  "lat": 12.97266,
+  "lng": 77.60979,
+  "age_s": 54
+ },
+ {
+  "rider": "R071",
+  "junction_id": "J27",
+  "vis_class": "lt50",
+  "lat": 13.03483,
+  "lng": 77.63412,
+  "age_s": 703
+ },
+ {
+  "rider": "R072",
+  "junction_id": "J3",
+  "vis_class": "lt50",
+  "lat": 13.03691,
+  "lng": 77.60411,
+  "age_s": 548
+ },
+ {
+  "rider": "R073",
+  "junction_id": "J28",
+  "vis_class": "clear",
+  "lat": 13.18749,
+  "lng": 77.70877,
+  "age_s": 76
+ },
+ {
+  "rider": "R074",
+  "junction_id": "J16",
+  "vis_class": "lt200",
+  "lat": 12.92101,
+  "lng": 77.68558,
+  "age_s": 824
+ },
+ {
+  "rider": "R075",
+  "junction_id": "J18",
+  "vis_class": "clear",
+  "lat": 12.92209,
+  "lng": 77.60593,
+  "age_s": 331
+ },
+ {
+  "rider": "R076",
+  "junction_id": "J4",
+  "vis_class": "lt200",
+  "lat": 12.9493,
+  "lng": 77.69823,
+  "age_s": 266
+ },
+ {
+  "rider": "R077",
+  "junction_id": "J1",
+  "vis_class": "clear",
+  "lat": 12.929,
+  "lng": 77.62986,
+  "age_s": 538
+ },
+ {
+  "rider": "R078",
+  "junction_id": "J3",
+  "vis_class": "lt200",
+  "lat": 13.04101,
+  "lng": 77.59237,
+  "age_s": 487
+ },
+ {
+  "rider": "R079",
+  "junction_id": "J8",
+  "vis_class": "lt200",
+  "lat": 12.97647,
+  "lng": 77.6388,
+  "age_s": 531
+ },
+ {
+  "rider": "R080",
+  "junction_id": "J25",
+  "vis_class": "clear",
+  "lat": 12.90669,
+  "lng": 77.47698,
+  "age_s": 193
+ },
+ {
+  "rider": "R081",
+  "junction_id": "J14",
+  "vis_class": "lt50",
+  "lat": 12.99943,
+  "lng": 77.66616,
+  "age_s": 547
+ },
+ {
+  "rider": "R082",
+  "junction_id": "J1",
+  "vis_class": "clear",
+  "lat": 12.92323,
+  "lng": 77.62451,
+  "age_s": 808
+ },
+ {
+  "rider": "R083",
+  "junction_id": "J4",
+  "vis_class": "lt200",
+  "lat": 12.95961,
+  "lng": 77.69182,
+  "age_s": 447
+ },
+ {
+  "rider": "R084",
+  "junction_id": "J25",
+  "vis_class": "clear",
+  "lat": 12.91418,
+  "lng": 77.49187,
+  "age_s": 175
+ },
+ {
+  "rider": "R085",
+  "junction_id": "J28",
+  "vis_class": "clear",
+  "lat": 13.19544,
+  "lng": 77.6998,
+  "age_s": 82
+ },
+ {
+  "rider": "R086",
+  "junction_id": "J17",
+  "vis_class": "clear",
+  "lat": 12.92839,
+  "lng": 77.65524,
+  "age_s": 829
+ },
+ {
+  "rider": "R087",
+  "junction_id": "J28",
+  "vis_class": "clear",
+  "lat": 13.18674,
+  "lng": 77.69932,
+  "age_s": 273
+ },
+ {
+  "rider": "R088",
+  "junction_id": "J22",
+  "vis_class": "lt50",
+  "lat": 13.09489,
+  "lng": 77.59328,
+  "age_s": 266
+ },
+ {
+  "rider": "R089",
+  "junction_id": "J6",
+  "vis_class": "clear",
+  "lat": 12.98166,
+  "lng": 77.57444,
+  "age_s": 734
+ },
+ {
+  "rider": "R090",
+  "junction_id": "J17",
+  "vis_class": "clear",
+  "lat": 12.91754,
+  "lng": 77.65718,
+  "age_s": 715
+ },
+ {
+  "rider": "R091",
+  "junction_id": "J14",
+  "vis_class": "lt50",
+  "lat": 13.01042,
+  "lng": 77.67997,
+  "age_s": 199
+ },
+ {
+  "rider": "R092",
+  "junction_id": "J20",
+  "vis_class": "clear",
+  "lat": 12.96099,
+  "lng": 77.58804,
+  "age_s": 72
+ },
+ {
+  "rider": "R093",
+  "junction_id": "J9",
+  "vis_class": "clear",
+  "lat": 12.93803,
+  "lng": 77.61355,
+  "age_s": 270
+ },
+ {
+  "rider": "R094",
+  "junction_id": "J3",
+  "vis_class": "lt50",
+  "lat": 13.02782,
+  "lng": 77.60026,
+  "age_s": 602
+ },
+ {
+  "rider": "R095",
+  "junction_id": "J16",
+  "vis_class": "lt200",
+  "lat": 12.91968,
+  "lng": 77.67485,
+  "age_s": 554
+ },
+ {
+  "rider": "R096",
+  "junction_id": "J13",
+  "vis_class": "lt200",
+  "lat": 13.00325,
+  "lng": 77.57792,
+  "age_s": 574
+ },
+ {
+  "rider": "R097",
+  "junction_id": "J3",
+  "vis_class": "lt50",
+  "lat": 13.02808,
+  "lng": 77.59069,
+  "age_s": 577
+ },
+ {
+  "rider": "R098",
+  "junction_id": "J7",
+  "vis_class": "lt200",
+  "lat": 12.97029,
+  "lng": 77.61011,
+  "age_s": 177
+ },
+ {
+  "rider": "R099",
+  "junction_id": "J14",
+  "vis_class": "lt50",
+  "lat": 12.98978,
+  "lng": 77.67507,
+  "age_s": 585
+ },
+ {
+  "rider": "R100",
+  "junction_id": "J25",
+  "vis_class": "clear",
+  "lat": 12.92659,
+  "lng": 77.47458,
+  "age_s": 823
+ },
+ {
+  "rider": "R101",
+  "junction_id": "J11",
+  "vis_class": "clear",
+  "lat": 12.91627,
+  "lng": 77.53484,
+  "age_s": 393
+ },
+ {
+  "rider": "R102",
+  "junction_id": "J3",
+  "vis_class": "lt50",
+  "lat": 13.0389,
+  "lng": 77.6011,
+  "age_s": 351
+ },
+ {
+  "rider": "R103",
+  "junction_id": "J15",
+  "vis_class": "lt200",
+  "lat": 12.97562,
+  "lng": 77.75219,
+  "age_s": 670
+ },
+ {
+  "rider": "R104",
+  "junction_id": "J8",
+  "vis_class": "lt200",
+  "lat": 12.98096,
+  "lng": 77.65184,
+  "age_s": 613
+ },
+ {
+  "rider": "R105",
+  "junction_id": "J21",
+  "vis_class": "lt50",
+  "lat": 13.04659,
+  "lng": 77.61537,
+  "age_s": 549
+ },
+ {
+  "rider": "R106",
+  "junction_id": "J1",
+  "vis_class": "clear",
+  "lat": 12.92779,
+  "lng": 77.61601,
+  "age_s": 474
+ },
+ {
+  "rider": "R107",
+  "junction_id": "J18",
+  "vis_class": "clear",
+  "lat": 12.92192,
+  "lng": 77.628,
+  "age_s": 626
+ },
+ {
+  "rider": "R108",
+  "junction_id": "J28",
+  "vis_class": "clear",
+  "lat": 13.18932,
+  "lng": 77.69765,
+  "age_s": 632
+ },
+ {
+  "rider": "R109",
+  "junction_id": "J16",
+  "vis_class": "lt200",
+  "lat": 12.94097,
+  "lng": 77.66689,
+  "age_s": 628
+ },
+ {
+  "rider": "R110",
+  "junction_id": "J9",
+  "vis_class": "clear",
+  "lat": 12.9384,
+  "lng": 77.61262,
+  "age_s": 606
+ },
+ {
+  "rider": "R111",
+  "junction_id": "J4",
+  "vis_class": "lt200",
+  "lat": 12.95489,
+  "lng": 77.70483,
+  "age_s": 399
+ },
+ {
+  "rider": "R112",
+  "junction_id": "J28",
+  "vis_class": "clear",
+  "lat": 13.19726,
+  "lng": 77.71717,
+  "age_s": 309
+ },
+ {
+  "rider": "R113",
+  "junction_id": "J8",
+  "vis_class": "lt200",
+  "lat": 12.97117,
+  "lng": 77.64984,
+  "age_s": 177
+ },
+ {
+  "rider": "R114",
+  "junction_id": "J3",
+  "vis_class": "lt50",
+  "lat": 13.02871,
+  "lng": 77.60873,
+  "age_s": 306
+ },
+ {
+  "rider": "R115",
+  "junction_id": "J21",
+  "vis_class": "lt200",
+  "lat": 13.0384,
+  "lng": 77.62462,
+  "age_s": 338
+ },
+ {
+  "rider": "R116",
+  "junction_id": "J6",
+  "vis_class": "lt200",
+  "lat": 12.97394,
+  "lng": 77.57374,
+  "age_s": 665
+ },
+ {
+  "rider": "R117",
+  "junction_id": "J16",
+  "vis_class": "lt200",
+  "lat": 12.93158,
+  "lng": 77.68829,
+  "age_s": 556
+ },
+ {
+  "rider": "R118",
+  "junction_id": "J28",
+  "vis_class": "clear",
+  "lat": 13.19494,
+  "lng": 77.71673,
+  "age_s": 253
+ },
+ {
+  "rider": "R119",
+  "junction_id": "J6",
+  "vis_class": "lt200",
+  "lat": 12.98234,
+  "lng": 77.57909,
+  "age_s": 312
+ },
+ {
+  "rider": "R120",
+  "junction_id": "J6",
+  "vis_class": "lt200",
+  "lat": 12.97863,
+  "lng": 77.56998,
+  "age_s": 389
+ },
+ {
+  "rider": "R121",
+  "junction_id": "J20",
+  "vis_class": "lt200",
+  "lat": 12.96868,
+  "lng": 77.60171,
+  "age_s": 823
+ },
+ {
+  "rider": "R122",
+  "junction_id": "J19",
+  "vis_class": "lt200",
+  "lat": 12.95605,
+  "lng": 77.63664,
+  "age_s": 712
+ },
+ {
+  "rider": "R123",
+  "junction_id": "J20",
+  "vis_class": "lt200",
+  "lat": 12.97391,
+  "lng": 77.60671,
+  "age_s": 297
+ },
+ {
+  "rider": "R124",
+  "junction_id": "J23",
+  "vis_class": "lt50",
+  "lat": 13.02864,
+  "lng": 77.52766,
+  "age_s": 364
+ },
+ {
+  "rider": "R125",
+  "junction_id": "J22",
+  "vis_class": "lt50",
+  "lat": 13.08882,
+  "lng": 77.59692,
+  "age_s": 401
+ },
+ {
+  "rider": "R126",
+  "junction_id": "J19",
+  "vis_class": "clear",
+  "lat": 12.96232,
+  "lng": 77.63577,
+  "age_s": 765
+ },
+ {
+  "rider": "R127",
+  "junction_id": "J25",
+  "vis_class": "clear",
+  "lat": 12.91137,
+  "lng": 77.4752,
+  "age_s": 637
+ },
+ {
+  "rider": "R128",
+  "junction_id": "J13",
+  "vis_class": "clear",
+  "lat": 13.01295,
+  "lng": 77.57255,
+  "age_s": 36
+ },
+ {
+  "rider": "R129",
+  "junction_id": "J16",
+  "vis_class": "clear",
+  "lat": 12.92362,
+  "lng": 77.66935,
+  "age_s": 620
+ },
+ {
+  "rider": "R130",
+  "junction_id": "J12",
+  "vis_class": "lt50",
+  "lat": 13.03766,
+  "lng": 77.53126,
+  "age_s": 245
+ },
+ {
+  "rider": "R131",
+  "junction_id": "J11",
+  "vis_class": "clear",
+  "lat": 12.93487,
+  "lng": 77.55308,
+  "age_s": 679
+ },
+ {
+  "rider": "R132",
+  "junction_id": "J4",
+  "vis_class": "lt200",
+  "lat": 12.94949,
+  "lng": 77.68793,
+  "age_s": 200
+ },
+ {
+  "rider": "R133",
+  "junction_id": "J26",
+  "vis_class": "clear",
+  "lat": 12.89466,
+  "lng": 77.59927,
+  "age_s": 132
+ },
+ {
+  "rider": "R134",
+  "junction_id": "J3",
+  "vis_class": "lt50",
+  "lat": 13.03444,
+  "lng": 77.60781,
+  "age_s": 106
+ },
+ {
+  "rider": "R135",
+  "junction_id": "J27",
+  "vis_class": "lt50",
+  "lat": 13.05056,
+  "lng": 77.64609,
+  "age_s": 139
+ },
+ {
+  "rider": "R136",
+  "junction_id": "J3",
+  "vis_class": "lt50",
+  "lat": 13.03395,
+  "lng": 77.6088,
+  "age_s": 457
+ },
+ {
+  "rider": "R137",
+  "junction_id": "J15",
+  "vis_class": "lt200",
+  "lat": 12.96624,
+  "lng": 77.74037,
+  "age_s": 53
+ },
+ {
+  "rider": "R138",
+  "junction_id": "J13",
+  "vis_class": "lt200",
+  "lat": 13.00415,
+  "lng": 77.58511,
+  "age_s": 541
+ },
+ {
+  "rider": "R139",
+  "junction_id": "J8",
+  "vis_class": "lt200",
+  "lat": 12.98273,
+  "lng": 77.62946,
+  "age_s": 150
+ },
+ {
+  "rider": "R140",
+  "junction_id": "J19",
+  "vis_class": "lt200",
+  "lat": 12.96752,
+  "lng": 77.63713,
+  "age_s": 109
+ },
+ {
+  "rider": "R141",
+  "junction_id": "J21",
+  "vis_class": "lt50",
+  "lat": 13.05106,
+  "lng": 77.61785,
+  "age_s": 653
+ },
+ {
+  "rider": "R142",
+  "junction_id": "J3",
+  "vis_class": "lt200",
+  "lat": 13.03146,
+  "lng": 77.60559,
+  "age_s": 597
+ },
+ {
+  "rider": "R143",
+  "junction_id": "J10",
+  "vis_class": "clear",
+  "lat": 12.92566,
+  "lng": 77.58787,
+  "age_s": 573
+ },
+ {
+  "rider": "R144",
+  "junction_id": "J19",
+  "vis_class": "lt200",
+  "lat": 12.95586,
+  "lng": 77.64442,
+  "age_s": 271
+ },
+ {
+  "rider": "R145",
+  "junction_id": "J7",
+  "vis_class": "lt200",
+  "lat": 12.96751,
+  "lng": 77.61415,
+  "age_s": 321
+ },
+ {
+  "rider": "R146",
+  "junction_id": "J28",
+  "vis_class": "clear",
+  "lat": 13.20753,
+  "lng": 77.70052,
+  "age_s": 207
+ },
+ {
+  "rider": "R147",
+  "junction_id": "J19",
+  "vis_class": "lt200",
+  "lat": 12.95654,
+  "lng": 77.64881,
+  "age_s": 658
+ },
+ {
+  "rider": "R148",
+  "junction_id": "J4",
+  "vis_class": "lt200",
+  "lat": 12.96263,
+  "lng": 77.70009,
+  "age_s": 628
+ },
+ {
+  "rider": "R149",
+  "junction_id": "J12",
+  "vis_class": "lt50",
+  "lat": 13.02544,
+  "lng": 77.54867,
+  "age_s": 445
+ },
+ {
+  "rider": "R150",
+  "junction_id": "J22",
+  "vis_class": "lt50",
+  "lat": 13.09629,
+  "lng": 77.59336,
+  "age_s": 19
+ },
+ {
+  "rider": "R151",
+  "junction_id": "J22",
+  "vis_class": "lt50",
+  "lat": 13.09692,
+  "lng": 77.59033,
+  "age_s": 496
+ },
+ {
+  "rider": "R152",
+  "junction_id": "J1",
+  "vis_class": "clear",
+  "lat": 12.90676,
+  "lng": 77.61236,
+  "age_s": 731
+ },
+ {
+  "rider": "R153",
+  "junction_id": "J9",
+  "vis_class": "clear",
+  "lat": 12.92599,
+  "lng": 77.62044,
+  "age_s": 272
+ },
+ {
+  "rider": "R154",
+  "junction_id": "J12",
+  "vis_class": "lt50",
+  "lat": 13.02268,
+  "lng": 77.53385,
+  "age_s": 64
+ },
+ {
+  "rider": "R155",
+  "junction_id": "J3",
+  "vis_class": "lt50",
+  "lat": 13.04081,
+  "lng": 77.60744,
+  "age_s": 638
+ },
+ {
+  "rider": "R156",
+  "junction_id": "J16",
+  "vis_class": "lt200",
+  "lat": 12.9331,
+  "lng": 77.67879,
+  "age_s": 637
+ },
+ {
+  "rider": "R157",
+  "junction_id": "J2",
+  "vis_class": "lt50",
+  "lat": 13.01018,
+  "lng": 77.69051,
+  "age_s": 716
+ },
+ {
+  "rider": "R158",
+  "junction_id": "J28",
+  "vis_class": "clear",
+  "lat": 13.21057,
+  "lng": 77.71559,
+  "age_s": 742
+ },
+ {
+  "rider": "R159",
+  "junction_id": "J12",
+  "vis_class": "lt50",
+  "lat": 13.03978,
+  "lng": 77.54238,
+  "age_s": 29
+ },
+ {
+  "rider": "R160",
+  "junction_id": "J22",
+  "vis_class": "lt200",
+  "lat": 13.11063,
+  "lng": 77.59766,
+  "age_s": 817
+ },
+ {
+  "rider": "R161",
+  "junction_id": "J14",
+  "vis_class": "lt200",
+  "lat": 12.99548,
+  "lng": 77.66342,
+  "age_s": 554
+ },
+ {
+  "rider": "R162",
+  "junction_id": "J6",
+  "vis_class": "lt200",
+  "lat": 12.96587,
+  "lng": 77.57018,
+  "age_s": 592
+ },
+ {
+  "rider": "R163",
+  "junction_id": "J13",
+  "vis_class": "lt200",
+  "lat": 13.01775,
+  "lng": 77.57153,
+  "age_s": 5
+ },
+ {
+  "rider": "R164",
+  "junction_id": "J9",
+  "vis_class": "clear",
+  "lat": 12.93351,
+  "lng": 77.61897,
+  "age_s": 763
+ },
+ {
+  "rider": "R165",
+  "junction_id": "J14",
+  "vis_class": "lt50",
+  "lat": 12.99293,
+  "lng": 77.66082,
+  "age_s": 825
+ },
+ {
+  "rider": "R166",
+  "junction_id": "J21",
+  "vis_class": "lt50",
+  "lat": 13.03547,
+  "lng": 77.61919,
+  "age_s": 83
+ },
+ {
+  "rider": "R167",
+  "junction_id": "J12",
+  "vis_class": "clear",
+  "lat": 13.02531,
+  "lng": 77.54498,
+  "age_s": 288
+ },
+ {
+  "rider": "R168",
+  "junction_id": "J17",
+  "vis_class": "clear",
+  "lat": 12.91515,
+  "lng": 77.64329,
+  "age_s": 580
+ },
+ {
+  "rider": "R169",
+  "junction_id": "J3",
+  "vis_class": "lt50",
+  "lat": 13.04035,
+  "lng": 77.59614,
+  "age_s": 361
+ },
+ {
+  "rider": "R170",
+  "junction_id": "J23",
+  "vis_class": "clear",
+  "lat": 13.02009,
+  "lng": 77.52096,
+  "age_s": 704
+ },
+ {
+  "rider": "R171",
+  "junction_id": "J3",
+  "vis_class": "lt50",
+  "lat": 13.03932,
+  "lng": 77.59372,
+  "age_s": 197
+ },
+ {
+  "rider": "R172",
+  "junction_id": "J22",
+  "vis_class": "lt200",
+  "lat": 13.09005,
+  "lng": 77.59965,
+  "age_s": 143
+ },
+ {
+  "rider": "R173",
+  "junction_id": "J19",
+  "vis_class": "lt200",
+  "lat": 12.97245,
+  "lng": 77.63952,
+  "age_s": 573
+ },
+ {
+  "rider": "R174",
+  "junction_id": "J12",
+  "vis_class": "lt50",
+  "lat": 13.02313,
+  "lng": 77.54414,
+  "age_s": 39
+ },
+ {
+  "rider": "R175",
+  "junction_id": "J27",
+  "vis_class": "lt50",
+  "lat": 13.0379,
+  "lng": 77.64935,
+  "age_s": 735
+ },
+ {
+  "rider": "R176",
+  "junction_id": "J3",
+  "vis_class": "lt50",
+  "lat": 13.03,
+  "lng": 77.60127,
+  "age_s": 429
+ },
+ {
+  "rider": "R177",
+  "junction_id": "J3",
+  "vis_class": "lt50",
+  "lat": 13.03097,
+  "lng": 77.60831,
+  "age_s": 723
+ },
+ {
+  "rider": "R178",
+  "junction_id": "J27",
+  "vis_class": "lt50",
+  "lat": 13.02863,
+  "lng": 77.64615,
+  "age_s": 97
+ },
+ {
+  "rider": "R179",
+  "junction_id": "J26",
+  "vis_class": "clear",
+  "lat": 12.90549,
+  "lng": 77.58527,
+  "age_s": 327
+ },
+ {
+  "rider": "R180",
+  "junction_id": "J7",
+  "vis_class": "lt200",
+  "lat": 12.97124,
+  "lng": 77.60067,
+  "age_s": 538
+ },
+ {
+  "rider": "R181",
+  "junction_id": "J24",
+  "vis_class": "clear",
+  "lat": 12.94397,
+  "lng": 77.53277,
+  "age_s": 48
+ },
+ {
+  "rider": "R182",
+  "junction_id": "J12",
+  "vis_class": "lt50",
+  "lat": 13.03371,
+  "lng": 77.55138,
+  "age_s": 505
+ },
+ {
+  "rider": "R183",
+  "junction_id": "J21",
+  "vis_class": "lt50",
+  "lat": 13.04863,
+  "lng": 77.62897,
+  "age_s": 211
+ },
+ {
+  "rider": "R184",
+  "junction_id": "J16",
+  "vis_class": "lt200",
+  "lat": 12.93362,
+  "lng": 77.67467,
+  "age_s": 417
+ },
+ {
+  "rider": "R185",
+  "junction_id": "J16",
+  "vis_class": "clear",
+  "lat": 12.9288,
+  "lng": 77.6888,
+  "age_s": 58
+ },
+ {
+  "rider": "R186",
+  "junction_id": "J20",
+  "vis_class": "lt200",
+  "lat": 12.9575,
+  "lng": 77.59983,
+  "age_s": 418
+ },
+ {
+  "rider": "R187",
+  "junction_id": "J3",
+  "vis_class": "lt200",
+  "lat": 13.04678,
+  "lng": 77.59134,
+  "age_s": 253
+ },
+ {
+  "rider": "R188",
+  "junction_id": "J13",
+  "vis_class": "lt200",
+  "lat": 13.00918,
+  "lng": 77.57312,
+  "age_s": 706
+ },
+ {
+  "rider": "R189",
+  "junction_id": "J1",
+  "vis_class": "clear",
+  "lat": 12.929,
+  "lng": 77.62319,
+  "age_s": 181
+ },
+ {
+  "rider": "R190",
+  "junction_id": "J13",
+  "vis_class": "clear",
+  "lat": 13.02205,
+  "lng": 77.58483,
+  "age_s": 313
+ },
+ {
+  "rider": "R191",
+  "junction_id": "J6",
+  "vis_class": "lt200",
+  "lat": 12.97484,
+  "lng": 77.56977,
+  "age_s": 447
+ },
+ {
+  "rider": "R192",
+  "junction_id": "J7",
+  "vis_class": "lt200",
+  "lat": 12.98398,
+  "lng": 77.61558,
+  "age_s": 627
+ },
+ {
+  "rider": "R193",
+  "junction_id": "J16",
+  "vis_class": "lt200",
+  "lat": 12.93683,
+  "lng": 77.68938,
+  "age_s": 273
+ },
+ {
+  "rider": "R194",
+  "junction_id": "J22",
+  "vis_class": "clear",
+  "lat": 13.10606,
+  "lng": 77.60368,
+  "age_s": 808
+ },
+ {
+  "rider": "R195",
+  "junction_id": "J11",
+  "vis_class": "clear",
+  "lat": 12.91817,
+  "lng": 77.54123,
+  "age_s": 86
+ },
+ {
+  "rider": "R196",
+  "junction_id": "J14",
+  "vis_class": "lt50",
+  "lat": 13.00657,
+  "lng": 77.67933,
+  "age_s": 642
+ },
+ {
+  "rider": "R197",
+  "junction_id": "J13",
+  "vis_class": "clear",
+  "lat": 13.02519,
+  "lng": 77.58851,
+  "age_s": 742
+ },
+ {
+  "rider": "R198",
+  "junction_id": "J27",
+  "vis_class": "lt50",
+  "lat": 13.0292,
+  "lng": 77.62911,
+  "age_s": 801
+ },
+ {
+  "rider": "R199",
+  "junction_id": "J14",
+  "vis_class": "lt50",
+  "lat": 12.98962,
+  "lng": 77.6663,
+  "age_s": 542
+ },
+ {
+  "rider": "R200",
+  "junction_id": "J15",
+  "vis_class": "lt200",
+  "lat": 12.96,
+  "lng": 77.75478,
+  "age_s": 291
+ },
+ {
+  "rider": "R201",
+  "junction_id": "J3",
+  "vis_class": "lt50",
+  "lat": 13.04458,
+  "lng": 77.59093,
+  "age_s": 338
+ },
+ {
+  "rider": "R202",
+  "junction_id": "J23",
+  "vis_class": "clear",
+  "lat": 13.02287,
+  "lng": 77.52386,
+  "age_s": 18
+ },
+ {
+  "rider": "R203",
+  "junction_id": "J21",
+  "vis_class": "lt50",
+  "lat": 13.05532,
+  "lng": 77.62663,
+  "age_s": 290
+ },
+ {
+  "rider": "R204",
+  "junction_id": "J14",
+  "vis_class": "lt50",
+  "lat": 13.00523,
+  "lng": 77.6748,
+  "age_s": 790
+ },
+ {
+  "rider": "R205",
+  "junction_id": "J17",
+  "vis_class": "clear",
+  "lat": 12.91539,
+  "lng": 77.63619,
+  "age_s": 405
+ },
+ {
+  "rider": "R206",
+  "junction_id": "J28",
+  "vis_class": "clear",
+  "lat": 13.19629,
+  "lng": 77.70801,
+  "age_s": 12
+ },
+ {
+  "rider": "R207",
+  "junction_id": "J22",
+  "vis_class": "lt50",
+  "lat": 13.08981,
+  "lng": 77.58468,
+  "age_s": 738
+ },
+ {
+  "rider": "R208",
+  "junction_id": "J2",
+  "vis_class": "lt50",
+  "lat": 12.99235,
+  "lng": 77.6855,
+  "age_s": 57
+ },
+ {
+  "rider": "R209",
+  "junction_id": "J22",
+  "vis_class": "lt50",
+  "lat": 13.0911,
+  "lng": 77.60273,
+  "age_s": 208
+ },
+ {
+  "rider": "R210",
+  "junction_id": "J22",
+  "vis_class": "lt50",
+  "lat": 13.10033,
+  "lng": 77.60759,
+  "age_s": 44
+ },
+ {
+  "rider": "R211",
+  "junction_id": "J12",
+  "vis_class": "lt50",
+  "lat": 13.01737,
+  "lng": 77.54151,
+  "age_s": 520
+ },
+ {
+  "rider": "R212",
+  "junction_id": "J14",
+  "vis_class": "lt50",
+  "lat": 13.00467,
+  "lng": 77.65931,
+  "age_s": 435
+ },
+ {
+  "rider": "R213",
+  "junction_id": "J28",
+  "vis_class": "clear",
+  "lat": 13.18846,
+  "lng": 77.69712,
+  "age_s": 415
+ },
+ {
+  "rider": "R214",
+  "junction_id": "J8",
+  "vis_class": "lt200",
+  "lat": 12.96002,
+  "lng": 77.62988,
+  "age_s": 528
+ },
+ {
+  "rider": "R215",
+  "junction_id": "J8",
+  "vis_class": "lt200",
+  "lat": 12.98029,
+  "lng": 77.62933,
+  "age_s": 216
+ },
+ {
+  "rider": "R216",
+  "junction_id": "J1",
+  "vis_class": "clear",
+  "lat": 12.9097,
+  "lng": 77.61652,
+  "age_s": 458
+ },
+ {
+  "rider": "R217",
+  "junction_id": "J28",
+  "vis_class": "clear",
+  "lat": 13.18897,
+  "lng": 77.7164,
+  "age_s": 187
+ },
+ {
+  "rider": "R218",
+  "junction_id": "J23",
+  "vis_class": "lt50",
+  "lat": 13.01758,
+  "lng": 77.52905,
+  "age_s": 146
+ },
+ {
+  "rider": "R219",
+  "junction_id": "J13",
+  "vis_class": "lt200",
+  "lat": 13.01941,
+  "lng": 77.58678,
+  "age_s": 799
+ },
+ {
+  "rider": "R220",
+  "junction_id": "J19",
+  "vis_class": "lt200",
+  "lat": 12.94939,
+  "lng": 77.63484,
+  "age_s": 515
+ },
+ {
+  "rider": "R221",
+  "junction_id": "J19",
+  "vis_class": "lt200",
+  "lat": 12.96596,
+  "lng": 77.63077,
+  "age_s": 613
+ },
+ {
+  "rider": "R222",
+  "junction_id": "J24",
+  "vis_class": "clear",
+  "lat": 12.95206,
+  "lng": 77.52257,
+  "age_s": 508
+ },
+ {
+  "rider": "R223",
+  "junction_id": "J2",
+  "vis_class": "lt50",
+  "lat": 13.00088,
+  "lng": 77.70566,
+  "age_s": 529
+ },
+ {
+  "rider": "R224",
+  "junction_id": "J13",
+  "vis_class": "lt200",
+  "lat": 13.02349,
+  "lng": 77.57125,
+  "age_s": 602
+ },
+ {
+  "rider": "R225",
+  "junction_id": "J25",
+  "vis_class": "clear",
+  "lat": 12.90825,
+  "lng": 77.47801,
+  "age_s": 505
+ },
+ {
+  "rider": "R226",
+  "junction_id": "J27",
+  "vis_class": "lt50",
+  "lat": 13.0383,
+  "lng": 77.63618,
+  "age_s": 271
+ },
+ {
+  "rider": "R227",
+  "junction_id": "J16",
+  "vis_class": "lt200",
+  "lat": 12.92855,
+  "lng": 77.68963,
+  "age_s": 240
+ },
+ {
+  "rider": "R228",
+  "junction_id": "J23",
+  "vis_class": "lt50",
+  "lat": 13.02846,
+  "lng": 77.52657,
+  "age_s": 535
+ },
+ {
+  "rider": "R229",
+  "junction_id": "J4",
+  "vis_class": "lt200",
+  "lat": 12.96106,
+  "lng": 77.6901,
+  "age_s": 566
+ },
+ {
+  "rider": "R230",
+  "junction_id": "J22",
+  "vis_class": "lt50",
+  "lat": 13.09135,
+  "lng": 77.60576,
+  "age_s": 705
+ },
+ {
+  "rider": "R231",
+  "junction_id": "J28",
+  "vis_class": "clear",
+  "lat": 13.19297,
+  "lng": 77.71414,
+  "age_s": 772
+ },
+ {
+  "rider": "R232",
+  "junction_id": "J28",
+  "vis_class": "clear",
+  "lat": 13.19023,
+  "lng": 77.71408,
+  "age_s": 591
+ },
+ {
+  "rider": "R233",
+  "junction_id": "J2",
+  "vis_class": "lt50",
+  "lat": 13.00388,
+  "lng": 77.70855,
+  "age_s": 20
+ },
+ {
+  "rider": "R234",
+  "junction_id": "J16",
+  "vis_class": "clear",
+  "lat": 12.9353,
+  "lng": 77.67384,
+  "age_s": 651
+ },
+ {
+  "rider": "R235",
+  "junction_id": "J4",
+  "vis_class": "clear",
+  "lat": 12.95678,
+  "lng": 77.69792,
+  "age_s": 483
+ },
+ {
+  "rider": "R236",
+  "junction_id": "J21",
+  "vis_class": "lt50",
+  "lat": 13.0541,
+  "lng": 77.62714,
+  "age_s": 653
+ },
+ {
+  "rider": "R237",
+  "junction_id": "J21",
+  "vis_class": "lt50",
+  "lat": 13.03445,
+  "lng": 77.63198,
+  "age_s": 127
+ },
+ {
+  "rider": "R238",
+  "junction_id": "J16",
+  "vis_class": "lt200",
+  "lat": 12.9345,
+  "lng": 77.67719,
+  "age_s": 310
+ },
+ {
+  "rider": "R239",
+  "junction_id": "J4",
+  "vis_class": "lt200",
+  "lat": 12.96894,
+  "lng": 77.68671,
+  "age_s": 112
+ },
+ {
+  "rider": "R240",
+  "junction_id": "J7",
+  "vis_class": "clear",
+  "lat": 12.97183,
+  "lng": 77.59887,
+  "age_s": 610
+ },
+ {
+  "rider": "R241",
+  "junction_id": "J12",
+  "vis_class": "lt50",
+  "lat": 13.0392,
+  "lng": 77.5526,
+  "age_s": 486
+ },
+ {
+  "rider": "R242",
+  "junction_id": "J16",
+  "vis_class": "clear",
+  "lat": 12.94037,
+  "lng": 77.6759,
+  "age_s": 38
+ },
+ {
+  "rider": "R243",
+  "junction_id": "J20",
+  "vis_class": "lt200",
+  "lat": 12.97052,
+  "lng": 77.59812,
+  "age_s": 648
+ },
+ {
+  "rider": "R244",
+  "junction_id": "J3",
+  "vis_class": "lt50",
+  "lat": 13.03649,
+  "lng": 77.59329,
+  "age_s": 67
+ },
+ {
+  "rider": "R245",
+  "junction_id": "J14",
+  "vis_class": "lt50",
+  "lat": 12.99107,
+  "lng": 77.67005,
+  "age_s": 785
+ },
+ {
+  "rider": "R246",
+  "junction_id": "J21",
+  "vis_class": "lt50",
+  "lat": 13.05463,
+  "lng": 77.61291,
+  "age_s": 231
+ },
+ {
+  "rider": "R247",
+  "junction_id": "J4",
+  "vis_class": "lt200",
+  "lat": 12.95659,
+  "lng": 77.69304,
+  "age_s": 333
+ },
+ {
+  "rider": "R248",
+  "junction_id": "J2",
+  "vis_class": "lt50",
+  "lat": 13.01184,
+  "lng": 77.69369,
+  "age_s": 58
+ },
+ {
+  "rider": "R249",
+  "junction_id": "J22",
+  "vis_class": "clear",
+  "lat": 13.09896,
+  "lng": 77.60536,
+  "age_s": 741
+ },
+ {
+  "rider": "R250",
+  "junction_id": "J15",
+  "vis_class": "lt200",
+  "lat": 12.97502,
+  "lng": 77.75902,
+  "age_s": 490
+ },
+ {
+  "rider": "R251",
+  "junction_id": "J3",
+  "vis_class": "lt50",
+  "lat": 13.02786,
+  "lng": 77.60678,
+  "age_s": 281
+ },
+ {
+  "rider": "R252",
+  "junction_id": "J7",
+  "vis_class": "lt200",
+  "lat": 12.96534,
+  "lng": 77.60273,
+  "age_s": 380
+ },
+ {
+  "rider": "R253",
+  "junction_id": "J2",
+  "vis_class": "lt50",
+  "lat": 12.99895,
+  "lng": 77.69809,
+  "age_s": 795
+ },
+ {
+  "rider": "R254",
+  "junction_id": "J3",
+  "vis_class": "lt50",
+  "lat": 13.0264,
+  "lng": 77.58683,
+  "age_s": 204
+ },
+ {
+  "rider": "R255",
+  "junction_id": "J27",
+  "vis_class": "clear",
+  "lat": 13.03125,
+  "lng": 77.62804,
+  "age_s": 116
+ },
+ {
+  "rider": "R256",
+  "junction_id": "J12",
+  "vis_class": "lt50",
+  "lat": 13.02533,
+  "lng": 77.54613,
+  "age_s": 91
+ },
+ {
+  "rider": "R257",
+  "junction_id": "J8",
+  "vis_class": "lt200",
+  "lat": 12.97961,
+  "lng": 77.64859,
+  "age_s": 221
+ },
+ {
+  "rider": "R258",
+  "junction_id": "J9",
+  "vis_class": "clear",
+  "lat": 12.94386,
+  "lng": 77.6157,
+  "age_s": 224
+ },
+ {
+  "rider": "R259",
+  "junction_id": "J28",
+  "vis_class": "clear",
+  "lat": 13.20188,
+  "lng": 77.71443,
+  "age_s": 388
+ },
+ {
+  "rider": "R260",
+  "junction_id": "J23",
+  "vis_class": "lt50",
+  "lat": 13.01964,
+  "lng": 77.5119,
+  "age_s": 226
+ },
+ {
+  "rider": "R261",
+  "junction_id": "J21",
+  "vis_class": "lt50",
+  "lat": 13.04961,
+  "lng": 77.61291,
+  "age_s": 817
+ },
+ {
+  "rider": "R262",
+  "junction_id": "J27",
+  "vis_class": "lt200",
+  "lat": 13.03865,
+  "lng": 77.62911,
+  "age_s": 735
+ },
+ {
+  "rider": "R263",
+  "junction_id": "J1",
+  "vis_class": "clear",
+  "lat": 12.90981,
+  "lng": 77.63203,
+  "age_s": 537
+ },
+ {
+  "rider": "R264",
+  "junction_id": "J21",
+  "vis_class": "lt50",
+  "lat": 13.03666,
+  "lng": 77.61137,
+  "age_s": 462
+ },
+ {
+  "rider": "R265",
+  "junction_id": "J13",
+  "vis_class": "clear",
+  "lat": 13.01774,
+  "lng": 77.57176,
+  "age_s": 833
+ },
+ {
+  "rider": "R266",
+  "junction_id": "J27",
+  "vis_class": "lt50",
+  "lat": 13.03877,
+  "lng": 77.63412,
+  "age_s": 652
+ },
+ {
+  "rider": "R267",
+  "junction_id": "J14",
+  "vis_class": "lt50",
+  "lat": 12.99462,
+  "lng": 77.6809,
+  "age_s": 771
+ },
+ {
+  "rider": "R268",
+  "junction_id": "J14",
+  "vis_class": "lt50",
+  "lat": 12.99346,
+  "lng": 77.67438,
+  "age_s": 682
+ },
+ {
+  "rider": "R269",
+  "junction_id": "J12",
+  "vis_class": "lt50",
+  "lat": 13.03029,
+  "lng": 77.53765,
+  "age_s": 469
+ },
+ {
+  "rider": "R270",
+  "junction_id": "J1",
+  "vis_class": "clear",
+  "lat": 12.91381,
+  "lng": 77.61816,
+  "age_s": 230
+ },
+ {
+  "rider": "R271",
+  "junction_id": "J7",
+  "vis_class": "lt200",
+  "lat": 12.98584,
+  "lng": 77.61492,
+  "age_s": 621
+ },
+ {
+  "rider": "R272",
+  "junction_id": "J6",
+  "vis_class": "lt200",
+  "lat": 12.97632,
+  "lng": 77.56192,
+  "age_s": 643
+ },
+ {
+  "rider": "R273",
+  "junction_id": "J22",
+  "vis_class": "lt50",
+  "lat": 13.09525,
+  "lng": 77.59117,
+  "age_s": 617
+ },
+ {
+  "rider": "R274",
+  "junction_id": "J10",
+  "vis_class": "clear",
+  "lat": 12.92403,
+  "lng": 77.58244,
+  "age_s": 432
+ },
+ {
+  "rider": "R275",
+  "junction_id": "J16",
+  "vis_class": "clear",
+  "lat": 12.93823,
+  "lng": 77.67574,
+  "age_s": 699
+ },
+ {
+  "rider": "R276",
+  "junction_id": "J27",
+  "vis_class": "lt50",
+  "lat": 13.03633,
+  "lng": 77.64222,
+  "age_s": 395
+ },
+ {
+  "rider": "R277",
+  "junction_id": "J12",
+  "vis_class": "lt50",
+  "lat": 13.02375,
+  "lng": 77.53029,
+  "age_s": 580
+ },
+ {
+  "rider": "R278",
+  "junction_id": "J16",
+  "vis_class": "lt200",
+  "lat": 12.94111,
+  "lng": 77.67237,
+  "age_s": 446
+ },
+ {
+  "rider": "R279",
+  "junction_id": "J6",
+  "vis_class": "lt200",
+  "lat": 12.97864,
+  "lng": 77.57209,
+  "age_s": 457
+ },
+ {
+  "rider": "R280",
+  "junction_id": "J13",
+  "vis_class": "lt200",
+  "lat": 13.01992,
+  "lng": 77.5919,
+  "age_s": 636
+ },
+ {
+  "rider": "R281",
+  "junction_id": "J15",
+  "vis_class": "lt200",
+  "lat": 12.95842,
+  "lng": 77.75165,
+  "age_s": 617
+ },
+ {
+  "rider": "R282",
+  "junction_id": "J23",
+  "vis_class": "lt50",
+  "lat": 13.01704,
+  "lng": 77.51193,
+  "age_s": 526
+ },
+ {
+  "rider": "R283",
+  "junction_id": "J23",
+  "vis_class": "lt50",
+  "lat": 13.0168,
+  "lng": 77.51954,
+  "age_s": 94
+ },
+ {
+  "rider": "R284",
+  "junction_id": "J20",
+  "vis_class": "clear",
+  "lat": 12.97773,
+  "lng": 77.59651,
+  "age_s": 324
+ },
+ {
+  "rider": "R285",
+  "junction_id": "J6",
+  "vis_class": "lt200",
+  "lat": 12.96814,
+  "lng": 77.57615,
+  "age_s": 756
+ },
+ {
+  "rider": "R286",
+  "junction_id": "J28",
+  "vis_class": "clear",
+  "lat": 13.20711,
+  "lng": 77.69982,
+  "age_s": 483
+ },
+ {
+  "rider": "R287",
+  "junction_id": "J22",
+  "vis_class": "lt50",
+  "lat": 13.11093,
+  "lng": 77.59354,
+  "age_s": 220
+ },
+ {
+  "rider": "R288",
+  "junction_id": "J6",
+  "vis_class": "lt200",
+  "lat": 12.97507,
+  "lng": 77.57069,
+  "age_s": 455
+ },
+ {
+  "rider": "R289",
+  "junction_id": "J14",
+  "vis_class": "lt50",
+  "lat": 12.99488,
+  "lng": 77.67377,
+  "age_s": 226
+ },
+ {
+  "rider": "R290",
+  "junction_id": "J25",
+  "vis_class": "clear",
+  "lat": 12.91289,
+  "lng": 77.48642,
+  "age_s": 623
+ },
+ {
+  "rider": "R291",
+  "junction_id": "J28",
+  "vis_class": "clear",
+  "lat": 13.1898,
+  "lng": 77.70302,
+  "age_s": 181
+ },
+ {
+  "rider": "R292",
+  "junction_id": "J2",
+  "vis_class": "lt50",
+  "lat": 12.99005,
+  "lng": 77.69004,
+  "age_s": 177
+ },
+ {
+  "rider": "R293",
+  "junction_id": "J3",
+  "vis_class": "lt50",
+  "lat": 13.03331,
+  "lng": 77.595,
+  "age_s": 609
+ },
+ {
+  "rider": "R294",
+  "junction_id": "J5",
+  "vis_class": "clear",
+  "lat": 12.85325,
+  "lng": 77.65348,
+  "age_s": 198
+ },
+ {
+  "rider": "R295",
+  "junction_id": "J28",
+  "vis_class": "clear",
+  "lat": 13.20768,
+  "lng": 77.70115,
+  "age_s": 505
+ },
+ {
+  "rider": "R296",
+  "junction_id": "J3",
+  "vis_class": "lt50",
+  "lat": 13.04525,
+  "lng": 77.60108,
+  "age_s": 658
+ },
+ {
+  "rider": "R297",
+  "junction_id": "J22",
+  "vis_class": "lt50",
+  "lat": 13.09209,
+  "lng": 77.58864,
+  "age_s": 507
+ },
+ {
+  "rider": "R298",
+  "junction_id": "J9",
+  "vis_class": "clear",
+  "lat": 12.94617,
+  "lng": 77.6244,
+  "age_s": 517
+ },
+ {
+  "rider": "R299",
+  "junction_id": "J6",
+  "vis_class": "lt200",
+  "lat": 12.98144,
+  "lng": 77.56451,
+  "age_s": 339
+ },
+ {
+  "rider": "R300",
+  "junction_id": "J4",
+  "vis_class": "clear",
+  "lat": 12.96409,
+  "lng": 77.70686,
+  "age_s": 269
+ },
+ {
+  "rider": "R301",
+  "junction_id": "J10",
+  "vis_class": "clear",
+  "lat": 12.91486,
+  "lng": 77.5908,
+  "age_s": 778
+ },
+ {
+  "rider": "R302",
+  "junction_id": "J9",
+  "vis_class": "clear",
+  "lat": 12.9449,
+  "lng": 77.62282,
+  "age_s": 374
+ },
+ {
+  "rider": "R303",
+  "junction_id": "J24",
+  "vis_class": "clear",
+  "lat": 12.9389,
+  "lng": 77.5363,
+  "age_s": 52
+ },
+ {
+  "rider": "R304",
+  "junction_id": "J2",
+  "vis_class": "lt50",
+  "lat": 13.00629,
+  "lng": 77.69276,
+  "age_s": 296
+ },
+ {
+  "rider": "R305",
+  "junction_id": "J16",
+  "vis_class": "clear",
+  "lat": 12.92337,
+  "lng": 77.67211,
+  "age_s": 823
+ },
+ {
+  "rider": "R306",
+  "junction_id": "J23",
+  "vis_class": "lt50",
+  "lat": 13.02269,
+  "lng": 77.52408,
+  "age_s": 572
+ },
+ {
+  "rider": "R307",
+  "junction_id": "J21",
+  "vis_class": "lt50",
+  "lat": 13.04414,
+  "lng": 77.62549,
+  "age_s": 78
+ },
+ {
+  "rider": "R308",
+  "junction_id": "J19",
+  "vis_class": "lt200",
+  "lat": 12.95045,
+  "lng": 77.65044,
+  "age_s": 77
+ },
+ {
+  "rider": "R309",
+  "junction_id": "J2",
+  "vis_class": "lt50",
+  "lat": 13.01222,
+  "lng": 77.70496,
+  "age_s": 734
+ },
+ {
+  "rider": "R310",
+  "junction_id": "J27",
+  "vis_class": "lt50",
+  "lat": 13.03331,
+  "lng": 77.63709,
+  "age_s": 380
+ },
+ {
+  "rider": "R311",
+  "junction_id": "J3",
+  "vis_class": "lt50",
+  "lat": 13.03551,
+  "lng": 77.60282,
+  "age_s": 258
+ },
+ {
+  "rider": "R312",
+  "junction_id": "J19",
+  "vis_class": "lt200",
+  "lat": 12.96708,
+  "lng": 77.62789,
+  "age_s": 180
+ },
+ {
+  "rider": "R313",
+  "junction_id": "J12",
+  "vis_class": "lt50",
+  "lat": 13.0344,
+  "lng": 77.54939,
+  "age_s": 629
+ },
+ {
+  "rider": "R314",
+  "junction_id": "J23",
+  "vis_class": "lt50",
+  "lat": 13.03214,
+  "lng": 77.50929,
+  "age_s": 661
+ },
+ {
+  "rider": "R315",
+  "junction_id": "J15",
+  "vis_class": "clear",
+  "lat": 12.9646,
+  "lng": 77.75249,
+  "age_s": 260
+ },
+ {
+  "rider": "R316",
+  "junction_id": "J26",
+  "vis_class": "clear",
+  "lat": 12.88831,
+  "lng": 77.60003,
+  "age_s": 225
+ },
+ {
+  "rider": "R317",
+  "junction_id": "J20",
+  "vis_class": "lt200",
+  "lat": 12.97218,
+  "lng": 77.59759,
+  "age_s": 103
+ },
+ {
+  "rider": "R318",
+  "junction_id": "J13",
+  "vis_class": "lt200",
+  "lat": 13.0252,
+  "lng": 77.57139,
+  "age_s": 477
+ },
+ {
+  "rider": "R319",
+  "junction_id": "J10",
+  "vis_class": "clear",
+  "lat": 12.921,
+  "lng": 77.58821,
+  "age_s": 625
+ },
+ {
+  "rider": "R320",
+  "junction_id": "J15",
+  "vis_class": "lt200",
+  "lat": 12.96657,
+  "lng": 77.7584,
+  "age_s": 452
+ },
+ {
+  "rider": "R321",
+  "junction_id": "J22",
+  "vis_class": "lt200",
+  "lat": 13.09285,
+  "lng": 77.59083,
+  "age_s": 796
+ },
+ {
+  "rider": "R322",
+  "junction_id": "J13",
+  "vis_class": "lt200",
+  "lat": 13.01942,
+  "lng": 77.57428,
+  "age_s": 665
+ },
+ {
+  "rider": "R323",
+  "junction_id": "J12",
+  "vis_class": "lt50",
+  "lat": 13.02541,
+  "lng": 77.54791,
+  "age_s": 28
+ },
+ {
+  "rider": "R324",
+  "junction_id": "J13",
+  "vis_class": "clear",
+  "lat": 13.01245,
+  "lng": 77.57726,
+  "age_s": 641
+ },
+ {
+  "rider": "R325",
+  "junction_id": "J16",
+  "vis_class": "lt200",
+  "lat": 12.92577,
+  "lng": 77.67142,
+  "age_s": 81
+ },
+ {
+  "rider": "R326",
+  "junction_id": "J14",
+  "vis_class": "clear",
+  "lat": 13.01015,
+  "lng": 77.66232,
+  "age_s": 33
+ },
+ {
+  "rider": "R327",
+  "junction_id": "J15",
+  "vis_class": "lt200",
+  "lat": 12.96844,
+  "lng": 77.74267,
+  "age_s": 806
+ },
+ {
+  "rider": "R328",
+  "junction_id": "J17",
+  "vis_class": "clear",
+  "lat": 12.92467,
+  "lng": 77.63774,
+  "age_s": 16
+ },
+ {
+  "rider": "R329",
+  "junction_id": "J10",
+  "vis_class": "clear",
+  "lat": 12.9148,
+  "lng": 77.59214,
+  "age_s": 74
+ },
+ {
+  "rider": "R330",
+  "junction_id": "J27",
+  "vis_class": "lt50",
+  "lat": 13.05069,
+  "lng": 77.63407,
+  "age_s": 441
+ },
+ {
+  "rider": "R331",
+  "junction_id": "J19",
+  "vis_class": "lt200",
+  "lat": 12.97155,
+  "lng": 77.62921,
+  "age_s": 281
+ },
+ {
+  "rider": "R332",
+  "junction_id": "J6",
+  "vis_class": "lt200",
+  "lat": 12.98524,
+  "lng": 77.56797,
+  "age_s": 287
+ },
+ {
+  "rider": "R333",
+  "junction_id": "J22",
+  "vis_class": "clear",
+  "lat": 13.10077,
+  "lng": 77.60181,
+  "age_s": 786
+ },
+ {
+  "rider": "R334",
+  "junction_id": "J12",
+  "vis_class": "lt50",
+  "lat": 13.01921,
+  "lng": 77.5408,
+  "age_s": 711
+ },
+ {
+  "rider": "R335",
+  "junction_id": "J9",
+  "vis_class": "clear",
+  "lat": 12.93031,
+  "lng": 77.61659,
+  "age_s": 155
+ },
+ {
+  "rider": "R336",
+  "junction_id": "J28",
+  "vis_class": "clear",
+  "lat": 13.19105,
+  "lng": 77.71465,
+  "age_s": 566
+ },
+ {
+  "rider": "R337",
+  "junction_id": "J11",
+  "vis_class": "clear",
+  "lat": 12.92147,
+  "lng": 77.54807,
+  "age_s": 833
+ },
+ {
+  "rider": "R338",
+  "junction_id": "J5",
+  "vis_class": "clear",
+  "lat": 12.84821,
+  "lng": 77.66652,
+  "age_s": 828
+ },
+ {
+  "rider": "R339",
+  "junction_id": "J21",
+  "vis_class": "lt50",
+  "lat": 13.05294,
+  "lng": 77.61709,
+  "age_s": 530
+ },
+ {
+  "rider": "R340",
+  "junction_id": "J15",
+  "vis_class": "lt200",
+  "lat": 12.9716,
+  "lng": 77.76109,
+  "age_s": 796
+ },
+ {
+  "rider": "R341",
+  "junction_id": "J21",
+  "vis_class": "lt50",
+  "lat": 13.044,
+  "lng": 77.62885,
+  "age_s": 668
+ },
+ {
+  "rider": "R342",
+  "junction_id": "J12",
+  "vis_class": "lt50",
+  "lat": 13.02637,
+  "lng": 77.52918,
+  "age_s": 386
+ },
+ {
+  "rider": "R343",
+  "junction_id": "J12",
+  "vis_class": "lt50",
+  "lat": 13.0292,
+  "lng": 77.55079,
+  "age_s": 748
+ },
+ {
+  "rider": "R344",
+  "junction_id": "J27",
+  "vis_class": "lt50",
+  "lat": 13.04474,
+  "lng": 77.64337,
+  "age_s": 505
+ },
+ {
+  "rider": "R345",
+  "junction_id": "J2",
+  "vis_class": "lt50",
+  "lat": 13.00105,
+  "lng": 77.69313,
+  "age_s": 76
+ },
+ {
+  "rider": "R346",
+  "junction_id": "J13",
+  "vis_class": "lt200",
+  "lat": 13.02115,
+  "lng": 77.5891,
+  "age_s": 471
+ },
+ {
+  "rider": "R347",
+  "junction_id": "J3",
+  "vis_class": "lt50",
+  "lat": 13.0363,
+  "lng": 77.60735,
+  "age_s": 421
+ },
+ {
+  "rider": "R348",
+  "junction_id": "J20",
+  "vis_class": "lt200",
+  "lat": 12.9588,
+  "lng": 77.58431,
+  "age_s": 585
+ },
+ {
+  "rider": "R349",
+  "junction_id": "J3",
+  "vis_class": "lt50",
+  "lat": 13.02711,
+  "lng": 77.58631,
+  "age_s": 790
+ },
+ {
+  "rider": "R350",
+  "junction_id": "J11",
+  "vis_class": "clear",
+  "lat": 12.92101,
+  "lng": 77.53582,
+  "age_s": 839
+ },
+ {
+  "rider": "R351",
+  "junction_id": "J15",
+  "vis_class": "lt200",
+  "lat": 12.98171,
+  "lng": 77.74611,
+  "age_s": 314
+ },
+ {
+  "rider": "R352",
+  "junction_id": "J12",
+  "vis_class": "lt50",
+  "lat": 13.0172,
+  "lng": 77.55233,
+  "age_s": 399
+ },
+ {
+  "rider": "R353",
+  "junction_id": "J18",
+  "vis_class": "clear",
+  "lat": 12.93267,
+  "lng": 77.61053,
+  "age_s": 758
+ },
+ {
+  "rider": "R354",
+  "junction_id": "J28",
+  "vis_class": "clear",
+  "lat": 13.1973,
+  "lng": 77.7175,
+  "age_s": 292
+ },
+ {
+  "rider": "R355",
+  "junction_id": "J10",
+  "vis_class": "clear",
+  "lat": 12.93054,
+  "lng": 77.58688,
+  "age_s": 127
+ },
+ {
+  "rider": "R356",
+  "junction_id": "J3",
+  "vis_class": "lt50",
+  "lat": 13.03577,
+  "lng": 77.59735,
+  "age_s": 198
+ },
+ {
+  "rider": "R357",
+  "junction_id": "J13",
+  "vis_class": "lt200",
+  "lat": 13.02174,
+  "lng": 77.58472,
+  "age_s": 318
+ },
+ {
+  "rider": "R358",
+  "junction_id": "J14",
+  "vis_class": "lt50",
+  "lat": 12.99922,
+  "lng": 77.66032,
+  "age_s": 98
+ },
+ {
+  "rider": "R359",
+  "junction_id": "J6",
+  "vis_class": "lt200",
+  "lat": 12.96796,
+  "lng": 77.58297,
+  "age_s": 790
+ },
+ {
+  "rider": "R360",
+  "junction_id": "J27",
+  "vis_class": "lt200",
+  "lat": 13.03849,
+  "lng": 77.63343,
+  "age_s": 750
+ },
+ {
+  "rider": "R361",
+  "junction_id": "J14",
+  "vis_class": "lt50",
+  "lat": 13.00875,
+  "lng": 77.65733,
+  "age_s": 233
+ },
+ {
+  "rider": "R362",
+  "junction_id": "J23",
+  "vis_class": "lt50",
+  "lat": 13.02648,
+  "lng": 77.51185,
+  "age_s": 168
+ },
+ {
+  "rider": "R363",
+  "junction_id": "J10",
+  "vis_class": "clear",
+  "lat": 12.93292,
+  "lng": 77.60476,
+  "age_s": 221
+ },
+ {
+  "rider": "R364",
+  "junction_id": "J6",
+  "vis_class": "lt200",
+  "lat": 12.98585,
+  "lng": 77.57158,
+  "age_s": 786
+ },
+ {
+  "rider": "R365",
+  "junction_id": "J7",
+  "vis_class": "lt200",
+  "lat": 12.9789,
+  "lng": 77.6113,
+  "age_s": 346
+ },
+ {
+  "rider": "R366",
+  "junction_id": "J23",
+  "vis_class": "lt50",
+  "lat": 13.03459,
+  "lng": 77.51471,
+  "age_s": 805
+ },
+ {
+  "rider": "R367",
+  "junction_id": "J23",
+  "vis_class": "lt200",
+  "lat": 13.02597,
+  "lng": 77.52811,
+  "age_s": 487
+ },
+ {
+  "rider": "R368",
+  "junction_id": "J3",
+  "vis_class": "lt50",
+  "lat": 13.04043,
+  "lng": 77.58859,
+  "age_s": 830
+ },
+ {
+  "rider": "R369",
+  "junction_id": "J22",
+  "vis_class": "lt50",
+  "lat": 13.09193,
+  "lng": 77.59315,
+  "age_s": 76
+ },
+ {
+  "rider": "R370",
+  "junction_id": "J3",
+  "vis_class": "lt50",
+  "lat": 13.04272,
+  "lng": 77.60213,
+  "age_s": 189
+ },
+ {
+  "rider": "R371",
+  "junction_id": "J13",
+  "vis_class": "lt200",
+  "lat": 13.01549,
+  "lng": 77.5766,
+  "age_s": 769
+ },
+ {
+  "rider": "R372",
+  "junction_id": "J19",
+  "vis_class": "lt200",
+  "lat": 12.96024,
+  "lng": 77.62849,
+  "age_s": 734
+ },
+ {
+  "rider": "R373",
+  "junction_id": "J12",
+  "vis_class": "lt50",
+  "lat": 13.0351,
+  "lng": 77.53739,
+  "age_s": 599
+ },
+ {
+  "rider": "R374",
+  "junction_id": "J10",
+  "vis_class": "clear",
+  "lat": 12.9213,
+  "lng": 77.60513,
+  "age_s": 650
+ },
+ {
+  "rider": "R375",
+  "junction_id": "J15",
+  "vis_class": "lt200",
+  "lat": 12.98128,
+  "lng": 77.75307,
+  "age_s": 468
+ },
+ {
+  "rider": "R376",
+  "junction_id": "J3",
+  "vis_class": "lt200",
+  "lat": 13.04464,
+  "lng": 77.60812,
+  "age_s": 465
+ },
+ {
+  "rider": "R377",
+  "junction_id": "J22",
+  "vis_class": "clear",
+  "lat": 13.10884,
+  "lng": 77.59682,
+  "age_s": 540
+ },
+ {
+  "rider": "R378",
+  "junction_id": "J27",
+  "vis_class": "lt50",
+  "lat": 13.04512,
+  "lng": 77.63158,
+  "age_s": 739
+ },
+ {
+  "rider": "R379",
+  "junction_id": "J12",
+  "vis_class": "lt50",
+  "lat": 13.0173,
+  "lng": 77.54302,
+  "age_s": 180
+ },
+ {
+  "rider": "R380",
+  "junction_id": "J7",
+  "vis_class": "lt200",
+  "lat": 12.97002,
+  "lng": 77.59461,
+  "age_s": 353
+ },
+ {
+  "rider": "R381",
+  "junction_id": "J24",
+  "vis_class": "clear",
+  "lat": 12.94979,
+  "lng": 77.53465,
+  "age_s": 122
+ },
+ {
+  "rider": "R382",
+  "junction_id": "J27",
+  "vis_class": "lt50",
+  "lat": 13.04644,
+  "lng": 77.63687,
+  "age_s": 243
+ },
+ {
+  "rider": "R383",
+  "junction_id": "J26",
+  "vis_class": "clear",
+  "lat": 12.90304,
+  "lng": 77.60406,
+  "age_s": 295
+ },
+ {
+  "rider": "R384",
+  "junction_id": "J15",
+  "vis_class": "lt200",
+  "lat": 12.9662,
+  "lng": 77.75243,
+  "age_s": 583
+ },
+ {
+  "rider": "R385",
+  "junction_id": "J10",
+  "vis_class": "clear",
+  "lat": 12.9279,
+  "lng": 77.58637,
+  "age_s": 628
+ },
+ {
+  "rider": "R386",
+  "junction_id": "J25",
+  "vis_class": "clear",
+  "lat": 12.92841,
+  "lng": 77.48396,
+  "age_s": 480
+ },
+ {
+  "rider": "R387",
+  "junction_id": "J2",
+  "vis_class": "lt50",
+  "lat": 12.99896,
+  "lng": 77.70017,
+  "age_s": 712
+ },
+ {
+  "rider": "R388",
+  "junction_id": "J17",
+  "vis_class": "clear",
+  "lat": 12.92471,
+  "lng": 77.64674,
+  "age_s": 151
+ },
+ {
+  "rider": "R389",
+  "junction_id": "J25",
+  "vis_class": "clear",
+  "lat": 12.90587,
+  "lng": 77.48286,
+  "age_s": 785
+ },
+ {
+  "rider": "R390",
+  "junction_id": "J13",
+  "vis_class": "lt200",
+  "lat": 13.02063,
+  "lng": 77.59145,
+  "age_s": 828
+ },
+ {
+  "rider": "R391",
+  "junction_id": "J20",
+  "vis_class": "lt200",
+  "lat": 12.97198,
+  "lng": 77.59988,
+  "age_s": 420
+ },
+ {
+  "rider": "R392",
+  "junction_id": "J3",
+  "vis_class": "lt50",
+  "lat": 13.03775,
+  "lng": 77.59838,
+  "age_s": 732
+ },
+ {
+  "rider": "R393",
+  "junction_id": "J6",
+  "vis_class": "lt200",
+  "lat": 12.97252,
+  "lng": 77.56498,
+  "age_s": 41
+ },
+ {
+  "rider": "R394",
+  "junction_id": "J22",
+  "vis_class": "lt50",
+  "lat": 13.08914,
+  "lng": 77.58449,
+  "age_s": 54
+ },
+ {
+  "rider": "R395",
+  "junction_id": "J16",
+  "vis_class": "lt200",
+  "lat": 12.92961,
+  "lng": 77.66956,
+  "age_s": 285
+ },
+ {
+  "rider": "R396",
+  "junction_id": "J23",
+  "vis_class": "lt50",
+  "lat": 13.02835,
+  "lng": 77.53105,
+  "age_s": 436
+ },
+ {
+  "rider": "R397",
+  "junction_id": "J20",
+  "vis_class": "lt200",
+  "lat": 12.95894,
+  "lng": 77.5851,
+  "age_s": 715
+ },
+ {
+  "rider": "R398",
+  "junction_id": "J21",
+  "vis_class": "lt50",
+  "lat": 13.04273,
+  "lng": 77.61461,
+  "age_s": 701
+ },
+ {
+  "rider": "R399",
+  "junction_id": "J4",
+  "vis_class": "lt200",
+  "lat": 12.97072,
+  "lng": 77.70852,
+  "age_s": 158
+ },
+ {
+  "rider": "R400",
+  "junction_id": "J27",
+  "vis_class": "lt50",
+  "lat": 13.04251,
+  "lng": 77.63962,
+  "age_s": 462
+ }
+]

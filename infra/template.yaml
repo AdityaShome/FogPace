@@ -1,0 +1,194 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: FogPace - API, Cognito (rider/police), 7 DynamoDB tables, timers
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 20
+    MemorySize: 512
+    Layers: [!Ref CoreLayer]
+    Environment:
+      Variables:
+        FOGPACE_STORE: dynamo
+        T_JUNCTIONS: !Ref JunctionsTable
+        T_REPORTS: !Ref ReportsTable
+        T_STATION_OBS: !Ref StationObsTable
+        T_JUNCTION_STATE: !Ref JunctionStateTable
+        T_OFFICERS: !Ref OfficersTable
+        T_ROSTERS: !Ref RostersTable
+        T_ALERTS: !Ref AlertsTable
+        T_LIVE_RIDERS: !Ref LiveRidersTable
+
+Resources:
+  # ---------------------------------------------------------------- auth
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: fogpace-users
+      AutoVerifiedAttributes: [email]
+      UsernameAttributes: [email]
+      Policies:
+        PasswordPolicy: {MinimumLength: 8}
+  RiderGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties: {GroupName: rider, UserPoolId: !Ref UserPool}
+  PoliceGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties: {GroupName: police, UserPoolId: !Ref UserPool}
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false
+      ExplicitAuthFlows: [ALLOW_USER_SRP_AUTH, ALLOW_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+
+  # ----------------------------------------------------------------- code
+  CoreLayer:
+    Type: AWS::Serverless::LayerVersion
+    Metadata: {BuildMethod: makefile}
+    Properties:
+      LayerName: fogpace-core
+      ContentUri: ../core
+      CompatibleRuntimes: [python3.12]
+
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: ["*"]
+        AllowHeaders: [Authorization, Content-Type]
+        AllowMethods: [GET, POST, OPTIONS]
+      Auth:
+        DefaultAuthorizer: Cognito
+        Authorizers:
+          Cognito:
+            # Send the Cognito ID token: it carries aud and cognito:groups.
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              issuer: !Sub https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}
+              audience: [!Ref UserPoolClient]
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend
+      Handler: handlers.api
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref JunctionsTable}
+        - DynamoDBCrudPolicy: {TableName: !Ref ReportsTable}
+        - DynamoDBReadPolicy: {TableName: !Ref StationObsTable}
+        - DynamoDBCrudPolicy: {TableName: !Ref JunctionStateTable}
+        - DynamoDBReadPolicy: {TableName: !Ref OfficersTable}
+        - DynamoDBCrudPolicy: {TableName: !Ref RostersTable}
+        - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
+        - DynamoDBCrudPolicy: {TableName: !Ref LiveRidersTable}
+      Events:
+        Any:
+          Type: HttpApi
+          Properties: {ApiId: !Ref Api, Path: "/{proxy+}", Method: ANY}
+
+  FusionFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend
+      Handler: handlers.fusion
+      Policies:
+        - DynamoDBReadPolicy: {TableName: !Ref JunctionsTable}
+        - DynamoDBReadPolicy: {TableName: !Ref ReportsTable}
+        - DynamoDBReadPolicy: {TableName: !Ref StationObsTable}
+        - DynamoDBCrudPolicy: {TableName: !Ref JunctionStateTable}
+        - DynamoDBReadPolicy: {TableName: !Ref OfficersTable}
+        - DynamoDBReadPolicy: {TableName: !Ref RostersTable}
+        - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
+      Events:
+        Every5Min:
+          Type: Schedule
+          Properties: {Schedule: rate(5 minutes)}
+
+  StationFetcherFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend
+      Handler: handlers.stations
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref StationObsTable}
+      Events:
+        Every15Min:
+          Type: Schedule
+          Properties: {Schedule: rate(15 minutes)}
+
+  SeedFunction:   # invoke once after deploy: aws lambda invoke --function-name <SeedFunction> out.json
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend
+      Handler: handlers.seed
+      Policies:
+        - DynamoDBCrudPolicy: {TableName: !Ref JunctionsTable}
+        - DynamoDBCrudPolicy: {TableName: !Ref OfficersTable}
+
+  # --------------------------------------------------------------- tables
+  JunctionsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: junction_id, AttributeType: S}]
+      KeySchema: [{AttributeName: junction_id, KeyType: HASH}]
+  ReportsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: junction_id, AttributeType: S}
+        - {AttributeName: ts, AttributeType: N}
+      KeySchema:
+        - {AttributeName: junction_id, KeyType: HASH}
+        - {AttributeName: ts, KeyType: RANGE}
+      TimeToLiveSpecification: {AttributeName: expires_at, Enabled: true}
+  LiveRidersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: session, AttributeType: S}]
+      KeySchema: [{AttributeName: session, KeyType: HASH}]
+      TimeToLiveSpecification: {AttributeName: expires_at, Enabled: true}
+  StationObsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: station_id, AttributeType: S}
+        - {AttributeName: ts, AttributeType: N}
+      KeySchema:
+        - {AttributeName: station_id, KeyType: HASH}
+        - {AttributeName: ts, KeyType: RANGE}
+  JunctionStateTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: junction_id, AttributeType: S}]
+      KeySchema: [{AttributeName: junction_id, KeyType: HASH}]
+  OfficersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: id, AttributeType: S}]
+      KeySchema: [{AttributeName: id, KeyType: HASH}]
+  RostersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: roster_id, AttributeType: S}]
+      KeySchema: [{AttributeName: roster_id, KeyType: HASH}]
+  AlertsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: alert_id, AttributeType: S}]
+      KeySchema: [{AttributeName: alert_id, KeyType: HASH}]
+
+Outputs:
+  ApiUrl: {Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com"}
+  UserPoolId: {Value: !Ref UserPool}
+  UserPoolClientId: {Value: !Ref UserPoolClient}
+  SeedFunction: {Value: !Ref SeedFunction}

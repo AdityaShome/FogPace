@@ -1,0 +1,111 @@
+// Mock of the REST contract so the UI can be built without the backend ("A mocks these shapes").
+// Deliberately simple: it is NOT the real roster engine. Every mock value is tagged "simulated".
+import junctions from "./junctions.json";
+import officers from "./officers.json";
+
+const BANDS = ["none", "shallow", "moderate", "dense", "very_dense"];
+// Deterministic for any number of junctions: band from a hash of the id, biased denser in the north.
+const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296; };
+const bandFor = (j) => {
+  const north = Math.min(1, Math.max(0, (j.lat - 12.84) / 0.28));       // 0 south .. 1 north (Bengaluru box)
+  const u = Math.min(0.999, hash(j.junction_id) * 0.7 + north * 0.3);
+  return BANDS[u < 0.3 ? 0 : u < 0.5 ? 1 : u < 0.68 ? 2 : u < 0.85 ? 3 : 4];
+};
+const state = Object.fromEntries(junctions.map((j) => {
+  const band = bandFor(j), k = BANDS.indexOf(band), h = hash("r" + j.junction_id);
+  return [j.junction_id, { band, reports: k ? Math.round(h * k * 1.5) : 0, oldest: k ? 60 + Math.round(h * 600) : null }];
+}));
+// Mock live riders: ~40 simulated riders moving around Bengaluru, positions a function of time.
+const BOX = [12.84, 13.12, 77.46, 77.78];
+const refl = (x, lo, hi) => { const w = hi - lo, m = (((x - lo) % (2 * w)) + 2 * w) % (2 * w); return lo + (m <= w ? m : 2 * w - m); };
+const simRiders = (t) => Array.from({ length: 40 }, (_, i) => {
+  const h = (k) => hash(`${k}${i}`), v = h("v") < 0.15 ? 0 : 5 + h("s") * 30, a = h("a") * 2 * Math.PI, d = (v / 3.6) * t;
+  return { label: `Rider ${1000 + i}`, lat: +refl(BOX[0] + h("y") * (BOX[1] - BOX[0]) + (d * Math.cos(a)) / 111320, BOX[0], BOX[1]).toFixed(4),
+    lng: +refl(BOX[2] + h("x") * (BOX[3] - BOX[2]) + (d * Math.sin(a)) / 108500, BOX[2], BOX[3]).toFixed(4),
+    speed_kmh: +v.toFixed(1), age_s: 0, moving: v >= 1, simulated: true };
+});
+const alerts = [{ id: "al_demo1", junction_id: "J3", band: "very_dense", swap: { out: "O1", in: "O6" }, status: "pending" }];
+const reports = [];
+const saved = {};
+
+const hazardOf = (band) => ({ none: 0.1, shallow: 0.3, moderate: 0.5, dense: 0.75, very_dense: 0.95 })[band];
+const pace = { very_dense: [null, true], dense: [40, false], moderate: [60, false], shallow: [60, false], none: [null, false] };
+const delay = (v) => new Promise((r) => setTimeout(() => r(v), 150));
+
+export const mock = {
+  async postReport({ lat, lng, vis_class, speed_kmh }) {
+    if (speed_kmh > 5) throw Object.assign(new Error("Reports are accepted only when stopped"), { status: 400 });
+    reports.push({ lat, lng, vis_class });
+    return delay({ report_id: "rep_" + Math.random().toString(16).slice(2, 8), expires_at: new Date(Date.now() + 15 * 60e3).toISOString() });
+  },
+  async advice({ lat, lng, speed_kmh }) {
+    const j = junctions.reduce((a, b) => (Math.hypot(a.lat - lat, a.lng - lng) < Math.hypot(b.lat - lat, b.lng - lng) ? a : b));
+    const s = state[j.junction_id];
+    const [kmh, hold] = pace[s.band];
+    return delay({
+      junction_id: j.junction_id, band: s.band, label: s.band === "none" ? "clear" : "fog",
+      safe_pace_kmh: kmh && kmh < speed_kmh ? kmh : null, hold,
+      eta_note: hold ? "Very dense fog: hold if you can do so safely. ETA is uncertain." : s.band === "none" ? "No fog reported near you." : "Fog ahead; ETA includes a slowdown.",
+      provenance: "simulated",
+    });
+  },
+  async shareLocation() { return delay({ ok: true, expires_in_s: 120 }); },
+  async stopSharing() { return delay({ ok: true }); },
+  async liveRiders() { return delay({ riders: simRiders(Date.now() / 1000) }); },
+  async liveRidersPolice() { return delay({ riders: simRiders(Date.now() / 1000) }); },
+  async reports() {
+    return delay([
+      { lat: 13.034, lng: 77.594, vis_class: "lt50", age_s: 120 }, { lat: 13.039, lng: 77.601, vis_class: "lt200", age_s: 300 },
+      { lat: 12.985, lng: 77.61, vis_class: "lt200", age_s: 600 }, { lat: 12.93, lng: 77.62, vis_class: "lt200", age_s: 60 },
+    ]);
+  },
+  async nearby() {
+    return delay(junctions.map((j) => ({ id: j.junction_id, name: j.name, lat: j.lat, lng: j.lng,
+      band: state[j.junction_id].band, label: state[j.junction_id].band === "none" ? "clear" : "fog", provenance: "simulated" })));
+  },
+  async junctions() {
+    return delay(junctions.map((j) => {
+      const s = state[j.junction_id];
+      return { id: j.junction_id, name: j.name, lat: j.lat, lng: j.lng, hazard: hazardOf(s.band), band: s.band,
+        label: s.band === "none" ? "clear" : "fog", reports: s.reports, oldest_report_s: s.oldest, station_km: 3.1, provenance: "simulated" };
+    }));
+  },
+  async officers() {
+    return delay(officers.map(({ id, name, tier, skill, exposure_today }) => ({ id, name, tier, skill, exposure_today, weights: saved[id] ?? null })));
+  },
+  async saveOfficerWeights(id, weights) { saved[id] = weights; return delay({ id, weights }); },
+  async roster({ slots, officer_ids, weights, tier_overrides, officer_weights }) {
+    const js = (await this.junctions()).sort((a, b) => b.hazard - a.hazard);
+    if (officer_ids.length < js.length) {
+      const need = js.length - officer_ids.length;
+      const ids = officer_ids;
+      const partial = slots.flatMap((slot) => js.map((j, i) => ({ slot, junction_id: j.id, officer_id: ids[i] ?? null, fitness: ids[i] ? 0.6 : null, hazard: j.hazard })));
+      return {
+        roster_id: "r_mock", feasible: false,
+        unmet_rule: `coverage: ${js.length} junctions need an officer each slot, only ${officer_ids.length} officers`,
+        assignments: [], metrics: null, stability_pct: null,
+        diagnosis: { slot: null, junction_id: null, hazard: null, blocked: [], suggestions: [{ kind: "add_officer", officer_id: null, text: `Add at least ${need} more officer${need > 1 ? "s" : ""}, or reduce the number of junctions.` }] },
+        partial_assignments: partial, unstaffed: partial.filter((a) => !a.officer_id).map(({ slot, junction_id }) => ({ slot, junction_id })),
+      };
+    }
+    const pool = officers.filter((o) => officer_ids.includes(o.id));
+    const w = { skill: 0.25, ...(weights || {}) };
+    const skillW = (o) => { const ow = (officer_weights || {})[o.id]; const own = ow === undefined ? saved[o.id] : ow; return own ? own.skill : w.skill; };
+    const custom = pool.filter((o) => { const ow = (officer_weights || {})[o.id]; return (ow === undefined ? saved[o.id] : ow); }).map((o) => o.id);
+    const fit = (o) => skillW(o) * o.skill + 0.333 * ({ standard: 1, sensitive: 0.5, restricted: 0 }[(tier_overrides || {})[o.id] || o.tier]) - 0.02 * o.exposure_today;
+    const ranked = [...pool].sort((a, b) => fit(b) - fit(a));
+    const assignments = slots.flatMap((slot, t) =>
+      js.map((j, i) => {
+        const o = ranked[(i + t) % ranked.length];
+        return { slot, junction_id: j.id, officer_id: o.id, fitness: +(0.5 + fit(o) / 2).toFixed(2), hazard: j.hazard };
+      }));
+    return delay({ roster_id: "r_mock", feasible: true, unmet_rule: null, assignments,
+      metrics: { max_exposure: 3.2, worst_post_h: 2, baseline: { max_exposure: 4.6, worst_post_h: 4 } }, stability_pct: 87, custom_weights: custom });
+  },
+  async alerts() { return delay(alerts.map((a) => ({ ...a }))); },
+  async decide(id, action) {
+    const a = alerts.find((x) => x.id === id);
+    a.status = action === "approve" ? "approved" : "dismissed";
+    return delay({ status: a.status });
+  },
+};

@@ -4,7 +4,7 @@ import "leaflet/dist/leaflet.css";
 import { BAND } from "../bands";
 import { riderTip } from "../live";
 
-const VIS = { clear: ["Clear", "#3ddc97"], lt200: ["Under 200 m", "#ff9b54"], lt50: ["Under 50 m", "#ff4d6d"] };
+const VIS = { clear: ["Clear", "#16a34a"], lt200: ["Under 200 m", "#ea580c"], lt50: ["Under 50 m", "#dc2626"] };
 const ago = (s) => (s < 90 ? "just now" : `${Math.round(s / 60)} min ago`);
 const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
@@ -37,7 +37,7 @@ export default function RiderMap({ pos, junctions, reports = [], riders = [], ne
     for (const j of junctions) {
       const c = BAND[j.band].color, near = j.id === nearestId;
       if (j.band !== "none") L.circle([j.lat, j.lng], { radius: j.band === "very_dense" ? 1500 : 1000, color: c, weight: 1, opacity: 0.5, fillColor: c, fillOpacity: 0.2 }).addTo(layer.current);
-      L.circleMarker([j.lat, j.lng], { radius: near ? 10 : 7, color: near ? "#fff" : "#0b1118", weight: 3, fillColor: c, fillOpacity: 1 })
+      L.circleMarker([j.lat, j.lng], { radius: near ? 10 : 7, color: near ? "#1d4ed8" : "#ffffff", weight: 3, fillColor: c, fillOpacity: 1 })
         .bindTooltip(`${j.name}: ${BAND[j.band].label}`, { direction: "top", offset: [0, -8] }).addTo(layer.current);
     }
     for (const r of reports) {   // other riders' fog reports: anonymous, approximate, last 15 min
@@ -46,7 +46,7 @@ export default function RiderMap({ pos, junctions, reports = [], riders = [], ne
         .bindTooltip(`Rider report: ${label}, ${ago(r.age_s)} (approximate spot)`, { direction: "top" }).addTo(layer.current);
     }
     for (const r of riders) {    // opted-in riders: small blue dots, hollow when simulated
-      L.circleMarker([r.lat, r.lng], { radius: 4, color: "#3b9eff", weight: 2, fillColor: "#3b9eff", fillOpacity: r.simulated ? 0 : 0.9 })
+      L.circleMarker([r.lat, r.lng], { radius: 4, color: "#1d4ed8", weight: 2, fillColor: "#1d4ed8", fillOpacity: r.simulated ? 0 : 0.9 })
         .bindTooltip(riderTip(r), { direction: "top" }).addTo(layer.current);
     }
   }, [junctions, reports, riders, nearestId]);

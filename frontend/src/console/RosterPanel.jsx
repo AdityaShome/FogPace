@@ -5,7 +5,7 @@ import { download, rosterToCsv, sameShare } from "./csv";
 
 const WEIGHTS = [["age", "Age", 0.167], ["health", "Health", 0.333], ["skill", "Skill", 0.25], ["freshness", "Freshness", 0.25]];
 const TIERS = ["standard", "sensitive", "restricted"];
-const bandColor = (h) => (h >= 0.8 ? "#ff4d6d" : h >= 0.6 ? "#ff7a45" : h >= 0.4 ? "#ffb547" : h >= 0.2 ? "#c8e35a" : "#3ddc97");
+const bandColor = (h) => (h >= 0.8 ? "#dc2626" : h >= 0.6 ? "#ea580c" : h >= 0.4 ? "#d97706" : h >= 0.2 ? "#65a30d" : "#16a34a");
 const slotList = (start, n) => Array.from({ length: n }, (_, i) => `${String((start + i) % 24).padStart(2, "0")}:00`);
 
 export default function RosterPanel({ junctions }) {
@@ -186,7 +186,7 @@ function RosterTable({ assignments, slots, junctions, oName }) {
             <tr key={j.id}><th scope="row">{j.name}<small>hazard {j.hazard.toFixed(2)}</small></th>
               {slots.map((s) => {
                 const a = cell(s, j.id);
-                if (a && a.officer_id == null) return <td key={s} className="heat gap" style={{ "--c": "#ff4d6d" }}><span>UNSTAFFED</span></td>;
+                if (a && a.officer_id == null) return <td key={s} className="heat gap" style={{ "--c": "#dc2626" }}><span>UNSTAFFED</span></td>;
                 return (
                   <td key={s} className="heat" style={a ? { "--c": bandColor(a.hazard) } : undefined} title={a ? `fitness ${a.fitness}` : ""}>
                     {a ? <><span>{oName[a.officer_id] || a.officer_id}</span><i style={{ width: `${Math.round((a.fitness ?? 0) * 100)}%` }} /></> : "\u2014"}

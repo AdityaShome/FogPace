@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, usingMock } from "../api";
 import { BAND, PROV } from "../bands";
 import RiderMap from "./RiderMap";
@@ -7,11 +7,51 @@ import { CONSENT, newSession } from "../live";
 
 const STOPPED_KMH = 5;
 const DEFAULT_POS = { lat: 13.0358, lng: 77.597 };   // demo position (Hebbal Flyover, Bengaluru); real GPS replaces it
+const MY_REPORTS_KEY = "fogpace.my_reports";
 const OPTIONS = [
   { v: "clear", label: "Clear", sub: "see far" },
   { v: "lt200", label: "Under 200 m", sub: "fog" },
   { v: "lt50", label: "Under 50 m", sub: "very dense" },
 ];
+const VIS_LABEL = Object.fromEntries(OPTIONS.map((o) => [o.v, o.label]));
+
+function distanceKm(a, b) {
+  const rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad;
+  const dLng = (b.lng - a.lng) * rad;
+  const s1 = Math.sin(dLat / 2);
+  const s2 = Math.sin(dLng / 2);
+  const h = s1 * s1 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * s2 * s2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
+
+function formatDistance(km) {
+  return km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`;
+}
+
+function formatTime(isoOrDate) {
+  if (!isoOrDate) return "—";
+  const d = isoOrDate instanceof Date ? isoOrDate : new Date(isoOrDate);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+
+function loadMyReports() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(MY_REPORTS_KEY));
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveMyReports(list) {
+  try {
+    localStorage.setItem(MY_REPORTS_KEY, JSON.stringify(list.slice(0, 20)));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 export default function RiderApp() {
   const [pos, setPos] = useState(DEFAULT_POS);
@@ -21,9 +61,18 @@ export default function RiderApp() {
   const [advice, setAdvice] = useState(null);
   const [nearby, setNearby] = useState([]);
   const [others, setOthers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [lastUpdated, setLastUpdated] = useState(null);
   const [err, setErr] = useState("");
   const [toast, setToast] = useState("");
-  const [queued, setQueued] = useState(pending(localStorage));
+  const [reportConfirm, setReportConfirm] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [queued, setQueued] = useState(() => pending(localStorage));
+  const [syncedCount, setSyncedCount] = useState(0);
+  const [retryStatus, setRetryStatus] = useState(() =>
+    pending(localStorage) > 0 ? (navigator.onLine ? "Ready to retry" : "Waiting for connection") : "Idle"
+  );
+  const [myReports, setMyReports] = useState(loadMyReports);
   const [online, setOnline] = useState(navigator.onLine);
   const lastReport = useRef(null);
   const [sharing, setSharing] = useState(false);       // opt-in, OFF by default, never persisted
@@ -59,97 +108,415 @@ export default function RiderApp() {
     const t = setInterval(tick, 5000);
     return () => { clearInterval(t); session.current = null; api.stopSharing(s).catch(() => {}); setRiders([]); };
   }, [sharing]);
-  // Others' dots are shown to everyone who is sharing; stopping removes both.
-
 
   const refresh = useCallback(async () => {
     try {
-      setAdvice(await api.advice({ lat: pos.lat, lng: pos.lng, speed_kmh: Math.round(kmh) }));
-      setNearby(await api.nearby());
-      setOthers(await api.reports());
+      const [adv, near, reps] = await Promise.all([
+        api.advice({ lat: pos.lat, lng: pos.lng, speed_kmh: Math.round(kmh) }),
+        api.nearby(),
+        api.reports(),
+      ]);
+      setAdvice(adv);
+      setNearby(near);
+      setOthers(reps);
+      setLastUpdated(new Date());
       setErr("");
+    } catch (e) {
+      setErr(e.message || "Unable to load fog status.");
+    } finally {
+      setLoading(false);
     }
-    catch (e) { setErr(e.message); }
   }, [pos.lat, pos.lng, kmh]);
+
   useEffect(() => { refresh(); const t = setInterval(refresh, 30000); return () => clearInterval(t); }, [refresh]);
 
   const sync = useCallback(async () => {
+    const before = pending(localStorage);
+    if (!before) {
+      setRetryStatus("Idle");
+      return;
+    }
+    setRetryStatus("Syncing…");
     const r = await flush(localStorage, api.postReport);
     setQueued(r.left);
-    if (r.sent) { setToast(`Sent ${r.sent} saved report${r.sent > 1 ? "s" : ""}`); refresh(); }
+    if (r.sent) {
+      setSyncedCount((c) => c + r.sent);
+      setMyReports((prev) => {
+        let remainingToMark = r.sent;
+        const next = prev.map((item) => {
+          if (item.syncStatus === "Pending sync" && remainingToMark > 0) {
+            remainingToMark -= 1;
+            return { ...item, syncStatus: "Synced" };
+          }
+          return item;
+        });
+        saveMyReports(next);
+        return next;
+      });
+      setToast(`Sent ${r.sent} saved report${r.sent > 1 ? "s" : ""}`);
+      refresh();
+    }
+    setRetryStatus(r.left > 0 ? (navigator.onLine ? "Retry needed" : "Waiting for connection") : "All reports synced");
   }, [refresh]);
+
   useEffect(() => {
-    const on = () => { setOnline(true); sync(); }, off = () => setOnline(false);
+    const on = () => { setOnline(true); sync(); };
+    const off = () => {
+      setOnline(false);
+      setRetryStatus(pending(localStorage) > 0 ? "Waiting for connection" : "Offline");
+    };
     addEventListener("online", on); addEventListener("offline", off);
-    if (queued) sync();
+    if (queued && navigator.onLine) sync();
     return () => { removeEventListener("online", on); removeEventListener("offline", off); };
   }, [sync]); // eslint-disable-line
 
+  const sortedNearby = useMemo(() => {
+    return [...nearby]
+      .map((j) => ({ ...j, distance_km: distanceKm(pos, j) }))
+      .sort((a, b) => a.distance_km - b.distance_km);
+  }, [nearby, pos]);
+
+  const nearestJunctionName = useMemo(() => {
+    if (!advice?.junction_id) return "Current location";
+    return nearby.find((j) => j.id === advice.junction_id)?.name || advice.junction_id;
+  }, [advice, nearby]);
+
   async function report(vis_class) {
+    if (!stopped || submitting) return;
+    const ts = new Date().toISOString();
     const body = { lat: pos.lat, lng: pos.lng, vis_class, speed_kmh: Math.round(kmh) };
+    setSubmitting(true);
+    setReportConfirm("");
+    setErr("");
     try {
       if (!navigator.onLine) throw Object.assign(new Error("offline"), { status: 0 });
-      await api.postReport({ ...body, ts: new Date().toISOString() });
+      const res = await api.postReport({ ...body, ts });
+      const entry = {
+        id: res?.report_id || `rep_${Date.now()}`,
+        junctionName: nearestJunctionName,
+        vis_class,
+        timestamp: ts,
+        syncStatus: "Synced",
+      };
+      setMyReports((prev) => {
+        const next = [entry, ...prev].slice(0, 20);
+        saveMyReports(next);
+        return next;
+      });
+      setSyncedCount((c) => c + 1);
+      setRetryStatus(queued > 0 ? retryStatus : "All reports synced");
+      setReportConfirm(`Report submitted for ${nearestJunctionName} (${VIS_LABEL[vis_class]}). Active for 15 minutes.`);
       setToast("Thanks. Your report is saved for 15 minutes.");
       refresh();
     } catch (e) {
-      if (e.status >= 400 && e.status < 500) return setErr(e.message);
-      enqueue(localStorage, body); setQueued(pending(localStorage));
+      if (e.status >= 400 && e.status < 500) {
+        setErr(e.message);
+        setSubmitting(false);
+        return;
+      }
+      enqueue(localStorage, body);
+      const left = pending(localStorage);
+      setQueued(left);
+      setRetryStatus(navigator.onLine ? "Retry needed" : "Waiting for connection");
+      const entry = {
+        id: `queued_${Date.now()}`,
+        junctionName: nearestJunctionName,
+        vis_class,
+        timestamp: ts,
+        syncStatus: "Pending sync",
+      };
+      setMyReports((prev) => {
+        const next = [entry, ...prev].slice(0, 20);
+        saveMyReports(next);
+        return next;
+      });
+      setReportConfirm(`Saved offline for ${nearestJunctionName} (${VIS_LABEL[vis_class]}). Will sync automatically.`);
       setToast("No network. Saved, will send when you are back online.");
+    } finally {
+      setSubmitting(false);
     }
     lastReport.current = vis_class;
   }
+
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(""), 4000); return () => clearTimeout(t); }, [toast]);
 
   const b = BAND[advice?.band || "none"];
+  const advisoryState = advice?.hold
+    ? { cls: "hold", label: "Hold — Do not proceed" }
+    : advice?.band && advice.band !== "none"
+      ? { cls: "caution", label: "Proceed with caution" }
+      : { cls: "proceed", label: "Clear to proceed" };
+
   return (
     <div className="rider">
-      {!online && <div className="banner">Offline. Reports will be saved and sent later.</div>}
-      <section className="card advice" style={{ "--c": b.color }} aria-live="polite">
-        <div className="row"><span className="pill" style={{ background: b.color }}>{b.label}</span><span className="speed">{Math.round(kmh)}<small> km/h</small></span>
-          {advice && <span className="prov">{PROV[advice.provenance]}</span>}</div>
-        {!advice ? <p>Checking fog near you…</p> : advice.hold ? (
-          <><div className="hold">HOLD</div><p>{advice.eta_note}</p></>
-        ) : advice.safe_pace_kmh ? (
-          <><div className="pace">Slow to {advice.safe_pace_kmh}<small> km/h</small></div><p>{advice.eta_note}</p></>
-        ) : <><div className="pace ok">Keep your pace</div><p>{advice.eta_note}</p></>}
-        {advice && <p className="meta">Nearest junction {advice.junction_id}{advice.label !== "clear" && ` · ${advice.label.replace("_", "/")}`}</p>}
-      </section>
-
-      <section className="card mapcard">
-        <RiderMap pos={pos} junctions={nearby} reports={others} riders={riders} nearestId={advice?.junction_id} onMove={gps === "live" ? undefined : setPos} />
-        <p className="meta">{gps === "live" ? "Blue dot is you. Dots show fog at nearby junctions." : "Demo: tap the map to move yourself. Big dots show fog at junctions."}</p>
-        <p className="meta">Dashed rings are fog reports from other riders in the last 15 minutes. They are anonymous and approximate; they are not linked to any rider.</p>
-      </section>
-
-      <section className="card">
-        <label className="share"><input type="checkbox" checked={sharing} onChange={(e) => setSharing(e.target.checked)} /> <strong>Share my live location</strong></label>
-        <p className="meta">{CONSENT}</p>
-        {sharing && <p className="meta">Sharing is on. {riders.length} other rider{riders.length === 1 ? "" : "s"} visible (blue dots; hollow = simulated).</p>}
-      </section>
-
-      <section className="card">
-        <h2>Report fog here</h2>
-        <p className="hint">{stopped ? "You are stopped. Tap what you can see." : "Buttons unlock when you are stopped, so you never report while riding."}</p>
-        <div className="reports">
-          {OPTIONS.map((o) => (
-            <button key={o.v} disabled={!stopped} onClick={() => report(o.v)} className={`big v-${o.v}`}>
-              <strong>{o.label}</strong><span>{o.sub}</span>
-            </button>
-          ))}
-        </div>
-        {queued > 0 && <p className="meta">{queued} report{queued > 1 ? "s" : ""} waiting to send</p>}
-      </section>
-
-      <section className="card dev">
-        <h3>{gps === "live" ? "GPS live" : "Demo controls"}</h3>
-        <p className="meta">Speed {Math.round(kmh)} km/h · {gps === "live" ? "from device GPS" : "GPS unavailable, simulated"}</p>
-        {gps !== "live" && (
-          <label>Simulated speed<input type="range" min="0" max="80" value={simSpeed} onChange={(e) => setSimSpeed(+e.target.value)} /></label>
-        )}
-        {usingMock && <p className="meta">Mock API: data is simulated.</p>}
-      </section>
+      {!online && <div className="banner" role="status">Offline. Reports will be saved and sent later.</div>}
       {err && <div className="error" role="alert">{err}</div>}
+
+      <div className="rider-grid">
+        <div className="rider-col">
+          {/* 5. TRAVEL ADVISORY */}
+          <section className="card advice" style={{ "--c": b.color }} aria-live="polite">
+            <div className="section-head">
+              <h3>Travel advisory</h3>
+              <div className="row" style={{ gap: 8 }}>
+                {advice && <span className={`advisory-badge ${advisoryState.cls}`}>{advisoryState.label}</span>}
+                <span className="speed">{Math.round(kmh)}<small> km/h</small></span>
+              </div>
+            </div>
+            {loading && !advice ? (
+              <p className="hint">Checking fog near you…</p>
+            ) : !advice ? (
+              <div className="empty-state">Travel advisory is currently unavailable.</div>
+            ) : advice.hold ? (
+              <>
+                <div className="hold">HOLD</div>
+                <p>{advice.eta_note}</p>
+              </>
+            ) : advice.safe_pace_kmh ? (
+              <>
+                <div className="pace">Slow to {advice.safe_pace_kmh}<small> km/h</small></div>
+                <p>{advice.eta_note}</p>
+              </>
+            ) : (
+              <>
+                <div className="pace ok">Keep your pace</div>
+                <p>{advice.eta_note}</p>
+              </>
+            )}
+            {advice && (
+              <p className="meta">
+                Nearest junction: <strong>{nearestJunctionName}</strong> ({advice.junction_id})
+              </p>
+            )}
+          </section>
+
+          {/* 1. LIVE FOG STATUS */}
+          <section className="card" aria-live="polite">
+            <div className="section-head">
+              <h2>Live fog status</h2>
+              {advice ? (
+                <span className="prov">{PROV[advice.provenance]}</span>
+              ) : (
+                <span className="meta">Loading…</span>
+              )}
+            </div>
+            {loading && !advice ? (
+              <p className="hint">Loading live fog status…</p>
+            ) : !advice ? (
+              <div className="empty-state">No fog status data available right now.</div>
+            ) : (
+              <div className="status-grid">
+                <div className="stat-mini">
+                  <span>Visibility &amp; intensity</span>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 2 }}>
+                    <span className="pill" style={{ background: b.color }}>{b.label}</span>
+                    <b>{advice.label === "clear" ? "Clear" : "Foggy"}</b>
+                  </div>
+                </div>
+                <div className="stat-mini">
+                  <span>Recent reports (15m)</span>
+                  <b>{others.length}</b>
+                </div>
+                <div className="stat-mini">
+                  <span>Last updated</span>
+                  <b>{formatTime(lastUpdated)}</b>
+                </div>
+                <div className="stat-mini">
+                  <span>Data provenance</span>
+                  <b>{PROV[advice.provenance] || "Unknown"}</b>
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* 2. NEARBY JUNCTIONS + INTERACTIVE MAP */}
+          <section className="card mapcard">
+            <div style={{ padding: "16px 16px 10px" }}>
+              <div className="section-head" style={{ marginBottom: 4 }}>
+                <h2>Nearby junctions</h2>
+                <span className="meta">{sortedNearby.length} monitored</span>
+              </div>
+              <p className="meta" style={{ margin: 0 }}>
+                {gps === "live"
+                  ? "Blue dot is you. Dots show fog at nearby junctions."
+                  : "Demo: tap the map to move yourself. Big dots show fog at junctions."}
+              </p>
+            </div>
+
+            <RiderMap
+              pos={pos}
+              junctions={nearby}
+              reports={others}
+              riders={riders}
+              nearestId={advice?.junction_id}
+              onMove={gps === "live" ? undefined : setPos}
+            />
+
+            <div style={{ padding: "10px 16px 16px" }}>
+              <p className="meta" style={{ marginTop: 0 }}>
+                Dashed rings are anonymous fog reports from other riders in the last 15 minutes.
+              </p>
+              {loading && !sortedNearby.length ? (
+                <p className="hint">Loading nearby junctions…</p>
+              ) : !sortedNearby.length ? (
+                <div className="empty-state">No nearby junctions found for this area.</div>
+              ) : (
+                <ul className="junction-list">
+                  {sortedNearby.map((j) => {
+                    const jb = BAND[j.band || "none"];
+                    const isNearest = j.id === advice?.junction_id;
+                    return (
+                      <li key={j.id} className={`junction-item ${isNearest ? "nearest" : ""}`}>
+                        <div className="junction-main">
+                          <span className="junction-dot" style={{ background: jb.color }} aria-hidden="true" />
+                          <div>
+                            <b>{j.name}{isNearest ? " (Nearest)" : ""}</b>
+                            <small>
+                              {formatDistance(j.distance_km)} away · Updated {formatTime(j.updated_at || lastUpdated)}
+                            </small>
+                          </div>
+                        </div>
+                        <div className="junction-meta">
+                          <span className="pill" style={{ background: jb.color }}>{jb.label}</span>
+                          {j.provenance && <small>{PROV[j.provenance]}</small>}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </section>
+        </div>
+
+        <div className="rider-col">
+          {/* REPORT FOG HERE */}
+          <section className="card">
+            <div className="section-head">
+              <h2>Report fog here</h2>
+              <span className={`advisory-badge ${stopped ? "proceed" : "caution"}`}>
+                {stopped ? "Stopped · Ready" : `Moving (${Math.round(kmh)} km/h)`}
+              </span>
+            </div>
+            <p className="hint">
+              {stopped
+                ? "You are stopped. Tap what you can see."
+                : "Report buttons are disabled while moving, so you never report while riding."}
+            </p>
+            <div className="reports">
+              {OPTIONS.map((o) => (
+                <button
+                  key={o.v}
+                  disabled={!stopped || submitting}
+                  onClick={() => report(o.v)}
+                  className={`big v-${o.v}`}
+                >
+                  <strong>{o.label}</strong>
+                  <span>{submitting ? "Sending…" : o.sub}</span>
+                </button>
+              ))}
+            </div>
+            {reportConfirm && (
+              <div className="confirm-box" role="status">
+                {reportConfirm}
+              </div>
+            )}
+          </section>
+
+          {/* 3. OFFLINE REPORT STATUS */}
+          <section className="card">
+            <div className="section-head">
+              <h2>Offline report status</h2>
+              <span className={`advisory-badge ${online ? "proceed" : "caution"}`}>
+                {online ? "Online" : "Offline"}
+              </span>
+            </div>
+            <div className="status-grid">
+              <div className="stat-mini">
+                <span>Pending reports</span>
+                <b>{queued}</b>
+              </div>
+              <div className="stat-mini">
+                <span>Synced this session</span>
+                <b>{syncedCount}</b>
+              </div>
+              <div className="stat-mini">
+                <span>Connection</span>
+                <b>{online ? "Connected" : "No network"}</b>
+              </div>
+              <div className="stat-mini">
+                <span>Retry status</span>
+                <b>{retryStatus}</b>
+              </div>
+            </div>
+            {queued > 0 && online && (
+              <button type="button" className="primary" style={{ marginTop: 12, width: "100%" }} onClick={sync}>
+                Retry pending reports now
+              </button>
+            )}
+          </section>
+
+          {/* 4. MY FOG REPORTS */}
+          <section className="card">
+            <div className="section-head">
+              <h2>My fog reports</h2>
+              <span className="meta">{myReports.length} recorded</span>
+            </div>
+            {!myReports.length ? (
+              <div className="empty-state">No fog reports submitted yet.</div>
+            ) : (
+              <ul className="report-history">
+                {myReports.map((r) => (
+                  <li key={r.id} className="report-item">
+                    <div>
+                      <b>{r.junctionName}</b>
+                      <small>
+                        {VIS_LABEL[r.vis_class] || r.vis_class} · {formatTime(r.timestamp)}
+                      </small>
+                    </div>
+                    <span className={`sync-pill ${r.syncStatus === "Synced" ? "synced" : "pending"}`}>
+                      {r.syncStatus}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {/* PRIVACY-PRESERVING LOCATION SHARING */}
+          <section className="card">
+            <label className="share">
+              <input type="checkbox" checked={sharing} onChange={(e) => setSharing(e.target.checked)} />{" "}
+              <strong>Share my live location</strong>
+            </label>
+            <p className="meta">{CONSENT}</p>
+            {sharing && (
+              <p className="meta">
+                Sharing is on. {riders.length} other rider{riders.length === 1 ? "" : "s"} visible (blue dots; hollow = simulated).
+              </p>
+            )}
+          </section>
+
+          {/* DEMO CONTROLS */}
+          <section className="card dev">
+            <div className="section-head">
+              <h3>{gps === "live" ? "GPS live" : "Demo controls"}</h3>
+              <span className="demo-tag">{gps === "live" && !usingMock ? "Live GPS" : "Demo only"}</span>
+            </div>
+            <p className="meta">
+              Speed {Math.round(kmh)} km/h · {gps === "live" ? "from device GPS" : "GPS unavailable, simulated"}
+            </p>
+            {gps !== "live" && (
+              <label>
+                Simulated speed (demo)
+                <input type="range" min="0" max="80" value={simSpeed} onChange={(e) => setSimSpeed(+e.target.value)} />
+              </label>
+            )}
+            {usingMock && <p className="meta">Mock API active: junction and advisory data is simulated.</p>}
+          </section>
+        </div>
+      </div>
+
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );

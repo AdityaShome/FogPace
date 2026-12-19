@@ -77,6 +77,10 @@ export default function RiderApp() {
   const lastReport = useRef(null);
   const [sharing, setSharing] = useState(false);       // opt-in, OFF by default, never persisted
   const [riders, setRiders] = useState([]);
+  const [addrInput, setAddrInput] = useState("");
+  const [destAddress, setDestAddress] = useState("");
+  const [destPin, setDestPin] = useState(null);
+  const reqSeq = useRef(0);
   const session = useRef(null);
   const live = useRef({});
   live.current = { pos, kmh: 0 };
@@ -110,23 +114,34 @@ export default function RiderApp() {
   }, [sharing]);
 
   const refresh = useCallback(async () => {
+    const seq = ++reqSeq.current;
     try {
+      const destQ = destPin && destPin.address === destAddress
+        ? { dest_lat: destPin.lat, dest_lng: destPin.lng, ...(destPin.label ? { dest_label: destPin.label } : {}) }
+        : destAddress ? { dest_address: destAddress } : {};
+      const q = { lat: pos.lat, lng: pos.lng, speed_kmh: Math.round(kmh), ...destQ };
       const [adv, near, reps] = await Promise.all([
-        api.advice({ lat: pos.lat, lng: pos.lng, speed_kmh: Math.round(kmh) }),
+        api.advice(q),
         api.nearby(),
         api.reports(),
       ]);
+      if (seq !== reqSeq.current) return;
+      if (destAddress && !destPin && adv?.dest_lat != null && adv?.dest_lng != null) {
+        setDestPin({ address: destAddress, lat: adv.dest_lat, lng: adv.dest_lng, label: adv.dest_label || destAddress });
+      }
       setAdvice(adv);
       setNearby(near);
       setOthers(reps);
       setLastUpdated(new Date());
       setErr("");
     } catch (e) {
+      if (seq !== reqSeq.current) return;
+      if (e.status === 400 && destAddress && !destPin) setDestAddress("");
       setErr(e.message || "Unable to load fog status.");
     } finally {
-      setLoading(false);
+      if (seq === reqSeq.current) setLoading(false);
     }
-  }, [pos.lat, pos.lng, kmh]);
+  }, [pos.lat, pos.lng, kmh, destAddress, destPin]);
 
   useEffect(() => { refresh(); const t = setInterval(refresh, 30000); return () => clearInterval(t); }, [refresh]);
 
@@ -270,16 +285,21 @@ export default function RiderApp() {
             ) : advice.hold ? (
               <>
                 <div className="hold">HOLD</div>
+                <p className="meta">Max safe speed: <strong>Hold (or &le; 15 km/h crawl if moving safely)</strong></p>
                 <p>{advice.eta_note}</p>
               </>
             ) : advice.safe_pace_kmh ? (
               <>
                 <div className="pace">Slow to {advice.safe_pace_kmh}<small> km/h</small></div>
+                <p className="meta">Max safe speed limit: <strong>{advice.max_speed_kmh} km/h</strong></p>
                 <p>{advice.eta_note}</p>
               </>
             ) : (
               <>
                 <div className="pace ok">Keep your pace</div>
+                {advice.max_speed_kmh != null && (
+                  <p className="meta">Max safe speed limit: <strong>{advice.max_speed_kmh} km/h</strong></p>
+                )}
                 <p>{advice.eta_note}</p>
               </>
             )}
@@ -288,6 +308,40 @@ export default function RiderApp() {
                 Nearest junction: <strong>{nearestJunctionName}</strong> ({advice.junction_id})
               </p>
             )}
+            {advice?.distance_km != null && (
+              <div className="status-grid" style={{ marginTop: 8 }}>
+                <div className="stat-mini">
+                  <span>Drop-off</span>
+                  <b>{advice.dest_label || "Destination"}</b>
+                </div>
+                <div className="stat-mini">
+                  <span>Distance</span>
+                  <b>{advice.distance_km} km</b>
+                </div>
+                <div className="stat-mini">
+                  <span>Estimated ETA</span>
+                  <b>{advice.eta_minutes} min</b>
+                </div>
+                <div className="stat-mini">
+                  <span>Delay due to fog</span>
+                  <b>+{advice.fog_delay_min} min</b>
+                </div>
+              </div>
+            )}
+            <form className="inline" style={{ marginTop: 8 }} onSubmit={(e) => { e.preventDefault(); setDestPin(null); setDestAddress(addrInput.trim()); }}>
+              <input
+                type="text"
+                aria-label="Drop-off address"
+                placeholder="Drop-off address or lat, lng (e.g. Indiranagar, Bengaluru)"
+                value={addrInput}
+                onChange={(e) => setAddrInput(e.target.value)}
+                style={{ flex: 1, minWidth: 180 }}
+              />
+              <button type="submit" disabled={!addrInput.trim()}>Get ETA</button>
+              {destAddress && (
+                <button type="button" onClick={() => { setAddrInput(""); setDestAddress(""); setDestPin(null); }}>Clear</button>
+              )}
+            </form>
           </section>
 
           {/* 1. LIVE FOG STATUS */}
@@ -349,6 +403,7 @@ export default function RiderApp() {
               reports={others}
               riders={riders}
               nearestId={advice?.junction_id}
+              routeCoords={advice?.route_coords}
               onMove={gps === "live" ? undefined : setPos}
             />
 

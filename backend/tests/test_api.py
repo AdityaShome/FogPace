@@ -225,3 +225,106 @@ def test_optimizations_preserve_contract_and_cache_headers(client):
     ids = list(store.officers)
     r = c.post("/roster", headers=POLICE, json={"slots": SLOTS, "officer_ids": ids, "include_stability": False}).json()
     assert r["feasible"] is True and r["stability_pct"] is None and len(r["assignments"]) == len(store.junctions) * len(SLOTS)
+
+
+def test_route_eta_with_osrm_mock_and_fog_delay(client, monkeypatch):
+    c, store = client
+    j1 = store.junctions["J1"]
+    j3 = store.junctions["J3"]
+
+    class FakeResp:
+        def raise_for_status(self): pass
+        def json(self):
+            return {"routes": [{"distance": 9000.0, "duration": 900.0,
+                                "geometry": {"coordinates": [[j1["lng"], j1["lat"]], [j3["lng"], j3["lat"]]]}}]}
+
+    class FakeClient:
+        def get(self, url, params): return FakeResp()
+        def close(self): pass
+
+    service._ROUTE_CACHE.clear()
+    monkeypatch.setattr(service.httpx, "Client", lambda timeout=3.0: FakeClient())
+    clear = c.get("/rider/advice", headers=RIDER,
+                  params={"lat": j1["lat"], "lng": j1["lng"], "speed_kmh": 30, "dest_junction_id": "J3"}).json()
+    assert clear["route_source"] == "osrm" and clear["distance_km"] == 9.0
+    assert clear["baseline_eta_min"] == 15.0 and clear["eta_minutes"] == 15.0 and clear["fog_delay_min"] == 0.0
+    assert len(clear["route_coords"]) >= 2
+
+    # Make J3 dense fog -> route should show fog delay AND max_speed_kmh even when under speed
+    c.post("/reports", headers=RIDER, json={"lat": j3["lat"], "lng": j3["lng"], "vis_class": "lt200", "speed_kmh": 0})
+    c.post("/reports", headers=RIDER, json={"lat": j3["lat"], "lng": j3["lng"], "vis_class": "lt200", "speed_kmh": 0})
+    c.post("/internal/fusion", headers=POLICE)
+    dense = c.get("/rider/advice", headers=RIDER,
+                  params={"lat": j1["lat"], "lng": j1["lng"], "speed_kmh": 30, "dest_junction_id": "J3"}).json()
+    assert dense["route_band"] == "dense" and dense["fog_delay_min"] > 0 and dense["eta_minutes"] > 15.0
+    under = c.get("/rider/advice", headers=RIDER, params={"lat": j3["lat"], "lng": j3["lng"], "speed_kmh": 0}).json()
+    assert under["safe_pace_kmh"] is None and under["max_speed_kmh"] == 40
+
+    # Make J3 very_dense -> route_hold True while still computing ETA and fog delay
+    c.post("/reports", headers=RIDER, json={"lat": j3["lat"], "lng": j3["lng"], "vis_class": "lt50", "speed_kmh": 0})
+    c.post("/internal/fusion", headers=POLICE)
+    hold = c.get("/rider/advice", headers=RIDER,
+                 params={"lat": j1["lat"], "lng": j1["lng"], "speed_kmh": 30, "dest_junction_id": "J3"}).json()
+    assert hold["route_hold"] is True and hold["hold"] is True
+    assert hold["eta_minutes"] > dense["eta_minutes"] and hold["fog_delay_min"] > dense["fog_delay_min"]
+    assert "ETA is uncertain" not in hold["eta_note"]
+
+    # Bad destination validation
+    assert c.get("/rider/advice", headers=RIDER, params={"lat": j1["lat"], "lng": j1["lng"], "dest_junction_id": "NOPE"}).status_code == 400
+    assert c.get("/rider/advice", headers=RIDER, params={"lat": j1["lat"], "lng": j1["lng"], "dest_lat": 13.0}).status_code == 400
+
+
+def test_route_eta_falls_back_when_osrm_unreachable(client, monkeypatch):
+    c, store = client
+    j1 = store.junctions["J1"]
+    j3 = store.junctions["J3"]
+    service._ROUTE_CACHE.clear()
+    monkeypatch.setattr(service.httpx, "Client", lambda timeout=3.0: (_ for _ in ()).throw(RuntimeError("offline")))
+    res = c.get("/rider/advice", headers=RIDER,
+                params={"lat": j1["lat"], "lng": j1["lng"], "dest_lat": j3["lat"], "dest_lng": j3["lng"],
+                        "dest_label": "Drop Spot"}).json()
+    assert res["route_source"] == "estimate" and res["distance_km"] > 0 and res["eta_minutes"] > 0
+    assert res["dest_label"] == "Drop Spot" and service._ROUTE_CACHE == {}
+
+
+def test_route_eta_with_address_geocoding_and_fallbacks(client, monkeypatch):
+    c, store = client
+    j1, j3 = store.junctions["J1"], store.junctions["J3"]
+    service._ROUTE_CACHE.clear()
+    service._GEO_CACHE.clear()
+
+    class FakeResp:
+        def __init__(self, data): self._data = data
+        def raise_for_status(self): pass
+        def json(self): return self._data
+
+    class FakeClient:
+        def get(self, url, params=None, headers=None):
+            if "nominatim" in url or (params and "q" in params):
+                if "UnknownNowhere" in params["q"]:
+                    return FakeResp([])
+                return FakeResp([{"lat": str(j3["lat"]), "lon": str(j3["lng"]),
+                                  "display_name": "Indiranagar, Bengaluru, Karnataka, India"}])
+            return FakeResp({"routes": [{"distance": 6000.0, "duration": 600.0,
+                                         "geometry": {"coordinates": [[j1["lng"], j1["lat"]], [j3["lng"], j3["lat"]]]}}]})
+        def close(self): pass
+
+    monkeypatch.setattr(service.httpx, "Client", lambda timeout=3.0: FakeClient())
+    ok = c.get("/rider/advice", headers=RIDER,
+               params={"lat": j1["lat"], "lng": j1["lng"], "dest_address": "Indiranagar, Bengaluru"}).json()
+    assert ok["dest_label"] == "Indiranagar, Bengaluru" and ok["eta_minutes"] == 10.0 and ok["distance_km"] == 6.0
+
+    # Unknown address -> 400
+    assert c.get("/rider/advice", headers=RIDER,
+                 params={"lat": j1["lat"], "lng": j1["lng"], "dest_address": "UnknownNowhere"}).status_code == 400
+
+    # Direct "lat, lng" string and offline junction-name fallback
+    service._ROUTE_CACHE.clear()
+    service._GEO_CACHE.clear()
+    monkeypatch.setattr(service.httpx, "Client", lambda timeout=3.0: (_ for _ in ()).throw(RuntimeError("offline")))
+    coords = c.get("/rider/advice", headers=RIDER,
+                   params={"lat": j1["lat"], "lng": j1["lng"], "dest_address": f"{j3['lat']}, {j3['lng']}"}).json()
+    assert coords["dest_lat"] == j3["lat"] and coords["eta_minutes"] > 0
+    jmatch = c.get("/rider/advice", headers=RIDER,
+                   params={"lat": j1["lat"], "lng": j1["lng"], "dest_address": "Hebbal"}).json()
+    assert jmatch["dest_label"] == j3["name"] and jmatch["eta_minutes"] > 0

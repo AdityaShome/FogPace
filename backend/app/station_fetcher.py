@@ -3,6 +3,7 @@
 Source: Open-Meteo (public, no key). Values are the model analysis at the
 station coordinates, not an airport METAR; the provenance label stays 'live'
 only because it is current data. Swap in METAR/IMD for ground truth."""
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import time
@@ -29,21 +30,28 @@ def fetch_station(client, st):
     return {"vis_m": w.get("visibility"), "rh": w.get("relative_humidity_2m"), "pm25": a.get("pm2_5")}
 
 
+def _fetch_safe(client, st):
+    try:
+        return st, fetch_station(client, st)
+    except Exception:      # one station down must not stop the others
+        return st, None
+
+
 def run(store, client=None, stations=None):
     stations = stations or load_stations()
+    if not stations:
+        return 0
     own = client is None
     client = client or httpx.Client(timeout=12)
     written = 0
     try:
-        for st in stations:
-            try:
-                obs = fetch_station(client, st)
-            except Exception:      # one station down must not stop the others
-                continue
-            if obs["vis_m"] is None:
-                continue
-            store.put_station_obs(st["station_id"], obs["vis_m"], obs["rh"], obs["pm25"], time.time())
-            written += 1
+        with ThreadPoolExecutor(max_workers=min(8, len(stations))) as pool:
+            results = list(pool.map(lambda st: _fetch_safe(client, st), stations))
+        now = time.time()
+        for st, obs in results:
+            if obs and obs["vis_m"] is not None:
+                store.put_station_obs(st["station_id"], obs["vis_m"], obs["rh"], obs["pm25"], now)
+                written += 1
     finally:
         if own:
             client.close()

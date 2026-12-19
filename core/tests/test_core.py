@@ -272,3 +272,9 @@ def test_fair_round_robin_never_breaks_rules():
     by = {o["id"]: o for o in offs}
     asg = round_robin_fair(offs, sc, sl)
     assert all(eligible(by[a["officer_id"]], a["hazard"]) for a in asg if a["officer_id"])
+
+
+def test_roster_can_skip_stability():
+    offs, sc, sl = _big_case()
+    r = roster(offs, sc, sl, include_stability=False)
+    assert r["feasible"] and r["stability_pct"] is None and r["assignments"]

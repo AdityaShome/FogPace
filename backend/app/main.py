@@ -2,7 +2,7 @@ import time
 import uuid
 from typing import Literal, Optional
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -32,7 +32,7 @@ def coarse(x, step=0.005):
 # Errors follow the contract: {error, message} with 400, 401 or 403.
 @app.exception_handler(StarletteHTTPException)
 async def http_err(_, exc):
-    return JSONResponse({"error": {400: "bad_request", 401: "unauthorized", 403: "forbidden"}.get(exc.status_code, "error"),
+    return JSONResponse({"error": {400: "bad_request", 401: "unauthorized", 403: "forbidden", 404: "not_found"}.get(exc.status_code, "error"),
                          "message": str(exc.detail)}, status_code=exc.status_code)
 
 
@@ -55,6 +55,7 @@ class RosterIn(BaseModel):
     weights: Optional[dict[str, float]] = None
     tier_overrides: Optional[dict[str, Literal["standard", "sensitive", "restricted"]]] = None
     officer_weights: Optional[dict[str, Optional[dict[str, float]]]] = None   # per officer, request only
+    include_stability: bool = True
 
 
 WEIGHT_KEYS = {"age", "health", "skill", "freshness"}
@@ -79,6 +80,11 @@ class OfficerWeightsIn(BaseModel):
 
 class DecisionIn(BaseModel):
     action: Literal["approve", "dismiss"]
+
+
+@app.get("/")
+def root():
+    return {"service": "FogPace API", "status": "ok", "docs": "/docs", "health": "/health"}
 
 
 @app.get("/health")
@@ -119,22 +125,25 @@ def rider_reports(_=Depends(require("rider"))):
 
 
 @app.get("/rider/junctions")
-def rider_junctions(_=Depends(require("rider"))):
+def rider_junctions(response: Response, _=Depends(require("rider"))):
     """Fog status per junction for the rider map. Aggregates only: no officers, no other riders."""
-    out = []
-    for j in store.list_junctions():
-        st = service.state_for(store, j)
-        out.append({"id": j["junction_id"], "name": j["name"], "lat": j["lat"], "lng": j["lng"],
-                    "band": st["band"], "label": st["label"], "provenance": st["provenance"]})
-    return out
+    response.headers["Cache-Control"] = "private, max-age=15"
+    juncs = service.cached_junctions(store)
+    states = service.states_for_all(store, juncs)
+    return [{"id": j["junction_id"], "name": j["name"], "lat": j["lat"], "lng": j["lng"],
+             "band": states[j["junction_id"]]["band"], "label": states[j["junction_id"]]["label"],
+             "provenance": states[j["junction_id"]]["provenance"]} for j in juncs]
 
 
 @app.get("/junctions")
-def junctions(_=Depends(require("police"))):
+def junctions(response: Response, _=Depends(require("police"))):
+    response.headers["Cache-Control"] = "private, max-age=15"
+    juncs = service.cached_junctions(store)
+    states = service.states_for_all(store, juncs)
     out = []
-    for j in store.list_junctions():
+    for j in juncs:
         jid = j["junction_id"]
-        st = service.state_for(store, j)
+        st = states[jid]
         out.append({"id": jid, "name": j["name"], "lat": j["lat"], "lng": j["lng"],
                     "hazard": st["score"], "band": st["band"], "label": st["label"],
                     "reports": st["n_reports"], "oldest_report_s": st["oldest_report_s"],
@@ -152,7 +161,8 @@ def post_roster(body: RosterIn, _=Depends(require("police"))):
     try:
         scores = service.junction_scores(store, body.slots)
         ow = {k: check_weights(v) for k, v in (body.officer_weights or {}).items()}
-        result = core_roster(officers, scores, body.slots, body.weights, body.tier_overrides, ow)
+        result = core_roster(officers, scores, body.slots, body.weights, body.tier_overrides, ow,
+                             include_stability=body.include_stability)
     except (ValueError, KeyError) as e:
         raise HTTPException(400, str(e))
     rid = "r_" + uuid.uuid4().hex[:6]

@@ -54,7 +54,7 @@ function IndiaMapLive() {
     for (const j of data.junctions) {
       const c = bandOf(j).color, on = sel?.id === j.id;
       L.circle([j.lat, j.lng], { radius: 400 + j.hazard * 1500, color: c, weight: 1, opacity: 0.5, fillColor: c, fillOpacity: 0.18 }).addTo(layer.current);
-      L.circleMarker([j.lat, j.lng], { radius: on ? 9 : 6, color: on ? "#fff" : "#0b1118", weight: 2, fillColor: c, fillOpacity: 1 })
+      L.circleMarker([j.lat, j.lng], { radius: on ? 9 : 6, color: on ? "#1d4ed8" : "#ffffff", weight: 2, fillColor: c, fillOpacity: 1 })
         .bindTooltip(`${j.name}: ${bandOf(j).label}`, { direction: "top", offset: [0, -6] })
         .on("click", () => onSelRef.current(j)).addTo(layer.current);
     }
@@ -89,7 +89,7 @@ function IndiaMapLive() {
               {cities.map((c) => <option key={c.id} value={c.id}>{c.name}, {c.state}</option>)}
             </select>
           </label>
-          <span className="pill" style={{ background: "#6b7a90" }}>Simulated data</span>
+          <span className="pill" style={{ background: "#dbeafe", color: "#0b1f3a", border: "1px solid #93c5fd" }}>Simulated data</span>
         </div>
         {err && <div className="error" role="alert">{err}</div>}
         <div ref={el} className="livemap" role="application" aria-label="Map of India with simulated junction fog levels" />

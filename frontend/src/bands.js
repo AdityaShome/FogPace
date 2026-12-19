@@ -1,9 +1,9 @@
-// Colours are tuned for the dark night-shift theme (index.css).
+// Colours are tuned for the light frosted-blue theme (index.css).
 export const BAND = {
-  none: { label: "No fog", color: "#3ddc97" },
-  shallow: { label: "Shallow", color: "#c8e35a" },
-  moderate: { label: "Moderate", color: "#ffb547" },
-  dense: { label: "Dense", color: "#ff7a45" },
-  very_dense: { label: "Very dense", color: "#ff4d6d" },
+  none: { label: "No fog", color: "#16a34a" },
+  shallow: { label: "Shallow", color: "#65a30d" },
+  moderate: { label: "Moderate", color: "#d97706" },
+  dense: { label: "Dense", color: "#ea580c" },
+  very_dense: { label: "Very dense", color: "#dc2626" },
 };
 export const PROV = { live: "Live", estimate: "Estimate", simulated: "Simulated" };

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
-const colorOf = (h) => (h >= 0.8 ? "#ff4d6d" : h >= 0.6 ? "#ff7a45" : h >= 0.4 ? "#ffb547" : h >= 0.2 ? "#c8e35a" : "#3ddc97");
+const colorOf = (h) => (h >= 0.8 ? "#dc2626" : h >= 0.6 ? "#ea580c" : h >= 0.4 ? "#d97706" : h >= 0.2 ? "#65a30d" : "#16a34a");
 const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
 // Roster on a map, one hourly timestamp at a time: each junction shows the officer
@@ -28,10 +28,10 @@ export default function RosterMap({ junctions, assignments, slots, officerNames 
       const a = assignments.find((x) => x.slot === slot && x.junction_id === j.id);
       if (!a) continue;
       const gap = a.officer_id == null;
-      const c = gap ? "#ff4d6d" : colorOf(a.hazard);
+      const c = gap ? "#dc2626" : colorOf(a.hazard);
       L.circle([j.lat, j.lng], { radius: 500 + a.hazard * 1800, color: c, weight: 1, opacity: 0.5, fillColor: c, fillOpacity: 0.2 }).addTo(layer.current);
-      L.circleMarker([j.lat, j.lng], gap ? { radius: 10, color: c, weight: 3, dashArray: "3 3", fillColor: "#0b1118", fillOpacity: 1 } : { radius: 9, color: "#0b1118", weight: 3, fillColor: c, fillOpacity: 1 })
-        .bindTooltip(`<b>${j.name}</b><br>${gap ? "<b style='color:#ff8fa3'>UNSTAFFED</b>" : officerNames[a.officer_id] || a.officer_id} · hazard ${a.hazard.toFixed(2)}`,
+      L.circleMarker([j.lat, j.lng], gap ? { radius: 10, color: c, weight: 3, dashArray: "3 3", fillColor: "#fef2f2", fillOpacity: 1 } : { radius: 9, color: "#ffffff", weight: 3, fillColor: c, fillOpacity: 1 })
+        .bindTooltip(`<b>${j.name}</b><br>${gap ? "<b style='color:#b91c1c'>UNSTAFFED</b>" : officerNames[a.officer_id] || a.officer_id} · hazard ${a.hazard.toFixed(2)}`,
           { permanent: crowded ? false : true, direction: crowded ? "top" : "right", offset: crowded ? [0, -8] : [10, 0], className: "rostertip" })
         .addTo(layer.current);
     }

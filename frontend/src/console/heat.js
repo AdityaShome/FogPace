@@ -84,19 +84,25 @@ export function heatPixels(points, b, w, h, metric, maxAlpha = 0.55, fade = 0.09
   return px;
 }
 
-// Browser only: the gradient as a PNG data URL plus its bounds.
-export function heatImage(junctions, metric, size = 160) {
-  const pts = toPoints(junctions, metric);
+// Rough hazard per fog band, for maps whose points only have a band (the rider map).
+export const BAND_HAZARD = { none: 0.1, shallow: 0.3, moderate: 0.5, dense: 0.75, very_dense: 0.95 };
+
+// Browser only: the gradient as a PNG data URL plus its bounds. Works on {lat, lng, v} points.
+// The fade distance grows with the area covered, so a country view still shows soft blobs.
+export function imageFromPoints(pts, metric, size = 160) {
   if (pts.length < 2) return null;
-  const b = boundsOf(pts);
+  const raw = boundsOf(pts, 0);
+  const fade = Math.max(0.09, 0.06 * Math.max(raw.north - raw.south, raw.east - raw.west));
+  const b = boundsOf(pts, fade * 0.6);
   const aspect = (b.east - b.west) / (b.north - b.south);
-  const w = aspect >= 1 ? size : Math.round(size * aspect), h = aspect >= 1 ? Math.round(size / aspect) : size;
+  const w = aspect >= 1 ? size : Math.max(8, Math.round(size * aspect)), h = aspect >= 1 ? Math.max(8, Math.round(size / aspect)) : size;
   const cv = document.createElement("canvas");
   cv.width = w; cv.height = h;
-  const ctx = cv.getContext("2d");
-  ctx.putImageData(new ImageData(heatPixels(pts, b, w, h, metric), w, h), 0, 0);
+  cv.getContext("2d").putImageData(new ImageData(heatPixels(pts, b, w, h, metric, 0.55, fade), w, h), 0, 0);
   return { url: cv.toDataURL("image/png"), bounds: b };
 }
+
+export const heatImage = (junctions, metric, size = 160) => imageFromPoints(toPoints(junctions, metric), metric, size);
 
 // A small square (half side in metres) around a point, as a GeoJSON ring.
 export function squareRing(lat, lng, halfM = 320) {

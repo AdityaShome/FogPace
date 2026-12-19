@@ -225,3 +225,33 @@ def test_optimizations_preserve_contract_and_cache_headers(client):
     ids = list(store.officers)
     r = c.post("/roster", headers=POLICE, json={"slots": SLOTS, "officer_ids": ids, "include_stability": False}).json()
     assert r["feasible"] is True and r["stability_pct"] is None and len(r["assignments"]) == len(store.junctions) * len(SLOTS)
+
+
+def test_junction_detail_card(client=None):
+    from fastapi.testclient import TestClient
+    from app import main
+    c = TestClient(main.app)
+    h = {"Authorization": "Bearer " + dev_token("police")}
+    jid = main.store.list_junctions()[0]["junction_id"]
+    main.store.put_station_obs(main.store.list_junctions()[0]["station_id"], vis_m=300, rh=90, pm25=100)
+    main.store.put_report(jid, "lt50"); main.store.put_report(jid, "lt50")
+    d = c.get(f"/junctions/{jid}/detail", headers=h).json()
+    assert d["id"] == jid and d["reports"]["total"] >= 2 and d["reports"]["by_class"]["lt50"] >= 2
+    assert len(d["forecast"]) == 7 and abs(d["parts"]["fog"] + d["parts"]["smog"] + d["parts"]["night"] - d["parts"]["total"]) < 1e-3
+    assert d["station"]["rh"] == 90 and "fog" in d["why"].lower() and "report" in d["why"]
+    assert "lat" not in str(d["reports"])                          # no locations in the card
+    assert c.get("/junctions/NOPE/detail", headers=h).status_code == 404
+    assert c.get(f"/junctions/{jid}/detail", headers={"Authorization": "Bearer " + dev_token("rider")}).status_code == 403
+
+
+def test_rider_junction_card_has_no_officers_or_station():
+    from fastapi.testclient import TestClient
+    from app import main
+    c = TestClient(main.app)
+    hr = {"Authorization": "Bearer " + dev_token("rider")}
+    jid = main.store.list_junctions()[0]["junction_id"]
+    d = c.get(f"/rider/junctions/{jid}/detail", headers=hr).json()
+    assert {"why", "forecast", "safe_pace", "reports"} <= set(d)
+    assert not ({"posted", "station", "parts"} & set(d))
+    assert c.get(f"/rider/junctions/{jid}/detail", headers={"Authorization": "Bearer " + dev_token("police")}).status_code == 403
+    assert c.get("/rider/junctions/NOPE/detail", headers=hr).status_code == 404

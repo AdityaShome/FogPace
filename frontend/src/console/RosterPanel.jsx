@@ -8,7 +8,7 @@ const TIERS = ["standard", "sensitive", "restricted"];
 const bandColor = (h) => (h >= 0.8 ? "#dc2626" : h >= 0.6 ? "#ea580c" : h >= 0.4 ? "#d97706" : h >= 0.2 ? "#65a30d" : "#16a34a");
 const slotList = (start, n) => Array.from({ length: n }, (_, i) => `${String((start + i) % 24).padStart(2, "0")}:00`);
 
-export default function RosterPanel({ junctions }) {
+export default function RosterPanel({ junctions: bengaluru }) {
   const [officers, setOfficers] = useState([]);
   const [picked, setPicked] = useState(new Set());
   const [start, setStart] = useState(22);
@@ -23,6 +23,19 @@ export default function RosterPanel({ junctions }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const seq = useRef(0);
+  const [city, setCity] = useState("bengaluru");      // "bengaluru" = the live data; any other city is simulated
+  const [cities, setCities] = useState([]);
+  const [cityJ, setCityJ] = useState([]);
+  const junctions = city === "bengaluru" ? bengaluru : cityJ;
+
+  useEffect(() => { api.zonesCities().then((c) => setCities(c.filter((x) => x.id !== "bengaluru").sort((a, b) => a.name.localeCompare(b.name)))).catch(() => {}); }, []);
+  useEffect(() => {
+    if (city === "bengaluru") return;
+    let on = true;
+    api.zonesCityJunctions(city, start).then((j) => on && setCityJ(j)).catch((e) => on && setErr(e.message));
+    return () => { on = false; };
+  }, [city, start]);
+  function pickCity(id) { setCity(id); setRes(null); setPrev(null); setErr(""); if (id === "bengaluru") setCityJ([]); }
 
   useEffect(() => { api.officers().then((o) => { setOfficers(o); setPicked(new Set(o.map((x) => x.id))); }).catch((e) => setErr(e.message)); }, []);
   const oName = useMemo(() => Object.fromEntries(officers.map((o) => [o.id, o.name])), [officers]);
@@ -34,7 +47,7 @@ export default function RosterPanel({ junctions }) {
     setBusy(true); setErr("");
     try {
       const overrides = Object.fromEntries(Object.entries(tiers).filter(([id, t]) => t !== officers.find((o) => o.id === id)?.tier));
-      const r = await api.roster({ slots, officer_ids: [...picked], weights, tier_overrides: overrides, ...(Object.keys(ow).length ? { officer_weights: ow } : {}) });
+      const r = await api.roster({ slots, officer_ids: [...picked], weights, tier_overrides: overrides, ...(city !== "bengaluru" ? { city } : {}), ...(Object.keys(ow).length ? { officer_weights: ow } : {}) });
       if (mine !== seq.current) return;                 // a newer request superseded this one
       if (keepPrev && res?.feasible) setPrev(res.assignments); else setPrev(null);
       setRes(r);
@@ -71,6 +84,16 @@ export default function RosterPanel({ junctions }) {
   return (
     <div className="roster">
       <div className="panel">
+        <h3>Location</h3>
+        <label className="citypick">City
+          <select value={city} onChange={(e) => pickCity(e.target.value)} aria-label="City for the roster">
+            <option value="bengaluru">Bengaluru (live data)</option>
+            {cities.length > 0 && <optgroup label="Other cities (simulated)">
+              {cities.map((c) => <option key={c.id} value={c.id}>{c.name}, {c.state}</option>)}
+            </optgroup>}
+          </select>
+        </label>
+        {city !== "bengaluru" && <p className="hint">Simulated fog for this city. Same officers; posts are its {junctions.length || "top"} busiest junctions.</p>}
         <h3>Shift</h3>
         <div className="inline">
           <label>Start hour<input type="number" min="0" max="23" value={start} onChange={(e) => setStart(Math.max(0, Math.min(23, +e.target.value)))} /></label>
@@ -127,7 +150,7 @@ export default function RosterPanel({ junctions }) {
             <section className="partial">
               <h3>Partial roster: gaps are marked UNSTAFFED</h3>
               <p className="hint">{res.unstaffed.length} post{res.unstaffed.length === 1 ? "" : "s"} could not be covered under the hard rules. Everything else is assigned. A human must fill the gaps.</p>
-              <RosterMap junctions={junctions} assignments={res.partial_assignments} slots={slots} officerNames={oName} />
+              <RosterMap key={city} focusOfficer={picked.size === 1 ? [...picked][0] : null} junctions={junctions} assignments={res.partial_assignments} slots={slots} officerNames={oName} />
               <RosterTable assignments={res.partial_assignments} slots={slots} junctions={sortedJ} oName={oName} />
               <button onClick={() => download("fogpace-roster-partial.csv", rosterToCsv(res.partial_assignments, jName, oName))}>Export partial CSV</button>
             </section>
@@ -143,7 +166,7 @@ export default function RosterPanel({ junctions }) {
             <div className="stat"><span>Stability (±20% weights)</span><b>{res.stability_pct}%</b><small>assignments unchanged</small></div>
             {same != null && <div className="stat"><span>Same as before your change</span><b>{same}%</b><small>what-if result</small></div>}
           </div>
-          <RosterMap junctions={junctions} assignments={res.assignments} slots={slots} officerNames={oName} />
+          <RosterMap key={city} focusOfficer={picked.size === 1 ? [...picked][0] : null} junctions={junctions} assignments={res.assignments} slots={slots} officerNames={oName} />
           <RosterTable assignments={res.assignments} slots={slots} junctions={sortedJ} oName={oName} />
           <button onClick={() => download("fogpace-roster.csv", rosterToCsv(res.assignments, jName, oName))}>Export CSV</button>
           <p className="hint">Advisory only. Hazard values: {junctions[0]?.provenance === "simulated" ? "simulated" : "from the live fusion map"}.</p>

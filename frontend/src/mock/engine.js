@@ -32,6 +32,26 @@ const hazardOf = (band) => ({ none: 0.1, shallow: 0.3, moderate: 0.5, dense: 0.7
 const pace = { very_dense: [null, true], dense: [40, false], moderate: [60, false], shallow: [60, false], none: [null, false] };
 const delay = (v) => new Promise((r) => setTimeout(() => r(v), 150));
 
+const CLASS_OF = { very_dense: "lt50", dense: "lt200", moderate: "lt200", shallow: "lt200", none: "clear" };
+function detailOf(id, police) {
+  const j = junctions.find((x) => x.junction_id === id), s = state[id];
+  const h0 = new Date().getHours(), base = hazardOf(s.band);
+  const forecast = Array.from({ length: 7 }, (_, i) => ({ hour: (h0 + i) % 24, hazard: +Math.min(1, base * (0.85 + 0.3 * Math.sin((h0 + i - 3) / 3.8))).toFixed(2) }));
+  const [kmh, hold] = pace[s.band], cls = CLASS_OF[s.band], n = s.reports || 0;
+  const d = {
+    id, name: j.name, band: s.band, label: s.band === "none" ? "clear" : "fog", hazard: base, pm25: 55 + ([...id].reduce((h, c) => h * 31 + c.charCodeAt(0), 7) % 70),
+    provenance: "simulated",
+    why: s.band === "none" ? "No fog is reported here." : `${s.band.replace("_", " ")} fog: ${n} rider reports, humidity 90%.`.replace(/^./, (c) => c.toUpperCase()),
+    reports: { total: n, by_class: n ? { [cls]: n } : {}, recent: Array.from({ length: Math.min(n, police ? 5 : 3) }, (_, i) => ({ vis_class: cls, age_s: 90 + i * 140 })) },
+    forecast, safe_pace: { max_kmh: kmh, hold },
+  };
+  if (!police) return d;
+  const fog = { none: 0, shallow: 0.25, moderate: 0.5, dense: 0.75, very_dense: 1 }[s.band] * 0.6;
+  return { ...d, parts: { fog: +fog.toFixed(3), smog: 0.07, night: 0.1, total: +(fog + 0.17).toFixed(3) },
+    station: { id: "S1", km: 3.1, vis_m: 800, rh: 90, pm25: d.pm25, age_s: 420 },
+    posted: ["00:00", "01:00", "02:00"].map((slot, i) => ({ slot, officer_id: officers[i]?.id ?? null, name: officers[i]?.name ?? null, fitness: 0.7 - i * 0.05 })) };
+}
+
 export const mock = {
   async postReport({ lat, lng, vis_class, speed_kmh }) {
     if (speed_kmh > 5) throw Object.assign(new Error("Reports are accepted only when stopped"), { status: 400 });
@@ -70,6 +90,8 @@ export const mock = {
         label: s.band === "none" ? "clear" : "fog", pm25: 55 + ([...j.junction_id].reduce((h, c) => h * 31 + c.charCodeAt(0), 7) % 70), reports: s.reports, oldest_report_s: s.oldest, station_km: 3.1, provenance: "simulated" };
     }));
   },
+  async junctionDetail(id) { return delay(detailOf(id, true)); },
+  async riderJunctionDetail(id) { return delay(detailOf(id, false)); },
   async officers() {
     return delay(officers.map(({ id, name, tier, skill, exposure_today }) => ({ id, name, tier, skill, exposure_today, weights: saved[id] ?? null })));
   },

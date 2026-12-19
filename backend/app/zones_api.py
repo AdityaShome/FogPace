@@ -15,6 +15,17 @@ def zones_cities(hour: Optional[int] = None, _=Depends(require("police"))):
     return zones.cities_summary(hour)
 
 
+@router.get("/zones/city/{city_id}/junctions")
+def zones_city_junctions(city_id: str, hour: Optional[int] = None, _=Depends(require("police"))):
+    """The posts used for a roster in this city (simulated)."""
+    if hour is not None and not 0 <= hour <= 23:
+        raise HTTPException(400, "hour must be 0..23")
+    try:
+        return zones.city_junctions(city_id, hour)
+    except KeyError:
+        raise HTTPException(400, f"Unknown city: {city_id}")
+
+
 @router.get("/zones/junctions")
 def zones_junctions(south: float, west: float, north: float, east: float, zoom: int,
                     hour: Optional[int] = None, _=Depends(require("police"))):

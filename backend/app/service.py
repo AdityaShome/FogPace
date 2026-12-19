@@ -137,3 +137,61 @@ def junction_scores(store, slots, now=None):
     junctions = cached_junctions(store)
     states = states_for_all(store, junctions, now=now)
     return {j["junction_id"]: hazard(states[j["junction_id"]], hours, now_hour=hour) for j in junctions}
+
+
+def _why(j, st, n_by_class, station):
+    """One plain sentence that says why the junction has this score."""
+    band = st["band"].replace("_", " ")
+    n = sum(n_by_class.values())
+    if st["band"] == "none":
+        base = "No fog is reported here" + (f" ({n} fresh rider report{'s' if n != 1 else ''})." if n else ".")
+    else:
+        worst = next((k for k in ("lt50", "lt200", "clear") if n_by_class.get(k)), None)
+        who = f"{n} rider report{'s' if n != 1 else ''} (lowest: {worst.replace('lt', '<') + ' m' if worst and worst != 'clear' else 'clear'})" if n else "Weather station data only"
+        base = f"{band.capitalize()} fog: {who}"
+        if station and station.get("rh") is not None:
+            base += f", humidity {round(station['rh'])}%"
+        base += "."
+    pm = st.get("pm25")
+    if pm is not None and pm >= 90:
+        base += f" Air is also polluted (PM2.5 {round(pm)})."
+    return base
+
+
+def junction_detail(store, jid, now=None, ahead=6):
+    """Everything the map card shows for one junction."""
+    from fogpace_core import explain, safe_pace, band_to_vis_m
+    now = now or time.time()
+    j = next((x for x in cached_junctions(store) if x["junction_id"] == jid), None)
+    if j is None:
+        return None
+    st = state_for(store, j, now)
+    hour = local_hour(now)
+    hours = [(hour + i) % 24 for i in range(ahead + 1)]
+    scores = hazard(st, hours, now_hour=hour)
+    reps = sorted(store.live_reports(jid, now), key=lambda r: r["age_s"])
+    by_class = {}
+    for r in reps:
+        by_class[r["vis_class"]] = by_class.get(r["vis_class"], 0) + 1
+    station = station_for(store, j, now)
+    pace = safe_pace(band_to_vis_m(st["band"]))
+    posted = []
+    ro = store.latest_roster()
+    if ro:
+        names = {o["id"]: o["name"] for o in store.list_officers()}
+        rows = ro.get("assignments") or ro.get("partial_assignments") or []
+        posted = [{"slot": a["slot"], "officer_id": a["officer_id"], "name": names.get(a["officer_id"]),
+                   "fitness": a.get("fitness")} for a in rows if a["junction_id"] == jid]
+    return {
+        "id": jid, "name": j["name"], "band": st["band"], "label": st["label"], "hazard": st["score"],
+        "pm25": st.get("pm25"), "provenance": st["provenance"],
+        "why": _why(j, st, by_class, station),
+        "parts": explain(st, hour, now_hour=hour),
+        "reports": {"total": len(reps), "by_class": by_class,
+                    "recent": [{"vis_class": r["vis_class"], "age_s": round(r["age_s"])} for r in reps[:5]]},
+        "station": None if not station else {"id": j["station_id"], "km": station["dist_km"], "vis_m": station["vis_m"],
+                                              "rh": station["rh"], "pm25": station["pm25"], "age_s": round(station["age_s"])},
+        "forecast": [{"hour": h, "hazard": s} for h, s in zip(hours, scores)],
+        "safe_pace": pace,
+        "posted": posted,
+    }

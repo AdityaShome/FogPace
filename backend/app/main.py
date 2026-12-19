@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from fogpace_core import fuse_rider, nudge, roster as core_roster, safe_pace
-from fogpace_core import band_to_vis_m
+from fogpace_core import band_to_vis_m, zones
 
 from . import live, service, zones_api
 from .auth import require
@@ -56,6 +56,7 @@ class RosterIn(BaseModel):
     tier_overrides: Optional[dict[str, Literal["standard", "sensitive", "restricted"]]] = None
     officer_weights: Optional[dict[str, Optional[dict[str, float]]]] = None   # per officer, request only
     include_stability: bool = True
+    city: Optional[str] = None            # a city id from /zones/cities; empty = the live Bengaluru data
 
 
 WEIGHT_KEYS = {"age", "health", "skill", "freshness"}
@@ -151,6 +152,29 @@ def junctions(response: Response, _=Depends(require("police"))):
     return out
 
 
+RIDER_CARD_KEYS = ("id", "name", "band", "label", "hazard", "pm25", "provenance", "why", "reports", "forecast", "safe_pace")
+
+
+@app.get("/rider/junctions/{jid}/detail")
+def rider_junction_detail(jid: str, _=Depends(require("rider"))):
+    """Same card as the control room, minus officers and station details. Aggregates only."""
+    d = service.junction_detail(store, jid)
+    if d is None:
+        raise HTTPException(404, "Unknown junction")
+    out = {k: d[k] for k in RIDER_CARD_KEYS}
+    out["reports"] = {"total": d["reports"]["total"], "by_class": d["reports"]["by_class"],
+                      "recent": d["reports"]["recent"][:3]}
+    return out
+
+
+@app.get("/junctions/{jid}/detail")
+def junction_detail(jid: str, _=Depends(require("police"))):
+    d = service.junction_detail(store, jid)
+    if d is None:
+        raise HTTPException(404, "Unknown junction")
+    return d
+
+
 @app.post("/roster")
 def post_roster(body: RosterIn, _=Depends(require("police"))):
     by_id = {o["id"]: o for o in store.list_officers()}
@@ -159,7 +183,13 @@ def post_roster(body: RosterIn, _=Depends(require("police"))):
         raise HTTPException(400, f"Unknown officer ids: {unknown}")
     officers = [by_id[i] for i in body.officer_ids]
     try:
-        scores = service.junction_scores(store, body.slots)
+        if body.city and body.city != "bengaluru":
+            try:
+                scores = zones.city_scores(body.city, [service.slot_hour(s) for s in body.slots])
+            except KeyError:
+                raise HTTPException(400, f"Unknown city: {body.city}")
+        else:
+            scores = service.junction_scores(store, body.slots)
         ow = {k: check_weights(v) for k, v in (body.officer_weights or {}).items()}
         result = core_roster(officers, scores, body.slots, body.weights, body.tier_overrides, ow,
                              include_stability=body.include_stability)

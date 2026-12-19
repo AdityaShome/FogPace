@@ -36,3 +36,17 @@ def hazard(state, hours, profile=None, now_hour=None):
         night = profile[h] / peak
         out.append(round(W_FOG * fog + W_SMOG * smog + W_NIGHT * night, 4))
     return out
+
+
+def explain(state, hour, profile=None, now_hour=None):
+    """The hazard score for one hour split into its three parts (they add up to the score)."""
+    profile = profile or default_profile()
+    peak = max(profile)
+    hour %= 24
+    fog = _FOG[state["band"]]
+    if now_hour is not None and profile[now_hour % 24] > 0:
+        fog = _clamp(fog * profile[hour] / profile[now_hour % 24])
+    parts = {"fog": W_FOG * fog,
+             "smog": W_SMOG * _clamp((state.get("pm25") or 0.0) / 300.0),
+             "night": W_NIGHT * profile[hour] / peak}
+    return {**{k: round(v, 4) for k, v in parts.items()}, "total": hazard(state, [hour], profile, now_hour)[0]}

@@ -1,20 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import * as maplibregl from "maplibre-gl";
-import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
-import "maplibre-gl/dist/maplibre-gl.css";
+import maplibregl, { STYLE } from "./mapgl";
 import { BAND } from "../bands";
 import { METRICS, colorAt, heatImage, norm, squareRing } from "./heat";
 import { riderTip } from "../live";
 
-const STYLE = {
-  version: 8,
-  sources: {
-    osm: { type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256, maxzoom: 19,
-           attribution: "&copy; OpenStreetMap contributors" },
-  },
-  layers: [{ id: "osm", type: "raster", source: "osm" }],
-};
-maplibregl.setWorkerUrl(workerUrl);
 const rgb = (c) => `rgb(${c.join(",")})`;
 
 // Tilted map: each junction is a column. Column height and colour follow the chosen layer

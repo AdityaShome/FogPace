@@ -183,3 +183,20 @@ def cities_summary(hour=None, seed=2026):
                     "lat": c["lat"], "lng": c["lng"],
                     "fog_band": _band(sum(vals) / len(vals)), "junctions": len(lay)})
     return out
+
+
+ROSTER_JUNCTIONS = 20   # posts per city in a roster: the most important candidates
+
+
+def city_junctions(city_id, hour=None, seed=2026, limit=ROSTER_JUNCTIONS):
+    """Simulated junctions of one city, most important first. KeyError for an unknown city."""
+    city = _BY_ID[city_id]
+    h = _hour(hour)
+    return [_junction(seed, city, n, la, lo, d, h) for n, la, lo, d in _layout(city)[:limit]]
+
+
+def city_scores(city_id, hours, seed=2026, limit=ROSTER_JUNCTIONS):
+    """{junction_id: [hazard for each hour]} for roster(). KeyError for an unknown city."""
+    city = _BY_ID[city_id]
+    return {f"{city_id}-{n}": [_junction(seed, city, n, la, lo, d, _hour(h))["hazard"] for h in hours]
+            for n, la, lo, d in _layout(city)[:limit]}

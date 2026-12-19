@@ -5,10 +5,10 @@ import { BAND } from "../bands";
 import { api, usingMock } from "../api";
 import { PRIVACY_NOTE, riderTip } from "../live";
 import { METRICS, cssGradient, heatImage } from "./heat";
+import JunctionCard from "./JunctionCard";
 
 const Map3D = lazy(() => import("./Map3D"));
 
-const ago = (s) => (s == null ? "none" : s < 90 ? `${Math.round(s)} s ago` : `${Math.round(s / 60)} min ago`);
 const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
 const LEGEND_TIERS = [
@@ -22,12 +22,6 @@ function provenanceInfo(provenance) {
   if (provenance === "estimate") return { cls: "estimated", label: "ESTIMATED" };
   if (provenance === "live") return { cls: "live", label: "LIVE" };
   return { cls: "simulated", label: "SIMULATED" };
-}
-
-function formatUpdated(ts) {
-  if (!ts) return "—";
-  const d = ts instanceof Date ? ts : new Date(ts);
-  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
 // Real map (Leaflet + OpenStreetMap data). Each junction is a dot coloured by fog band,
@@ -125,7 +119,6 @@ export default function HazardMap({ junctions, selected, onSelect, updated }) {
   const ranked = [...junctions].sort((a, b) => b.hazard - a.hazard);
   const sel = selected ? junctions.find((j) => j.id === selected) : null;
   const mapProv = provenanceInfo(junctions[0]?.provenance);
-  const selProv = sel ? provenanceInfo(sel.provenance) : null;
 
   return (
     <div className="mapgrid">
@@ -202,33 +195,7 @@ export default function HazardMap({ junctions, selected, onSelect, updated }) {
         </div>
 
         {sel ? (
-          <div className="detail" role="region" aria-label={`Details for ${sel.name}`}>
-            <div className="detail-head">
-              <div>
-                <h3>{sel.name}</h3>
-                <div className="row" style={{ justifyContent: "flex-start", gap: 8 }}>
-                  <span className="pill" style={{ background: BAND[sel.band].color }}>{BAND[sel.band].label}</span>
-                  <span className={`prov-badge ${selProv.cls}`}>{selProv.label}</span>
-                </div>
-              </div>
-              <button type="button" className="detail-close" onClick={() => onSelect(null)} aria-label="Close junction details">
-                Close
-              </button>
-            </div>
-            <dl style={{ gridColumn: "1 / -1" }}>
-              <dt>Hazard severity</dt><dd>{BAND[sel.band].label}</dd>
-              <dt>Hazard score</dt><dd>{sel.hazard.toFixed(2)}</dd>
-              {sel.pm25 != null && <><dt>PM2.5</dt><dd>{Math.round(sel.pm25)} µg/m³</dd></>}
-              <dt>Rider reports</dt><dd>{sel.reports} (oldest {ago(sel.oldest_report_s)})</dd>
-              {sel.label && <><dt>Visibility</dt><dd>{sel.label.replace("_", "/")}</dd></>}
-              <dt>Last updated</dt><dd>{formatUpdated(sel.updated_at || updated)}</dd>
-              <dt>Data source</dt>
-              <dd>
-                {selProv.label}
-                {sel.station_km != null ? ` · station ${sel.station_km} km away` : ""}
-              </dd>
-            </dl>
-          </div>
+          <JunctionCard key={sel.id} id={sel.id} role="police" onClose={() => onSelect(null)} />
         ) : (
           <p className="hint" style={{ padding: "10px 16px", margin: 0, borderTop: "1px solid var(--line)" }}>
             Click any junction marker on the map or in the list to view details.

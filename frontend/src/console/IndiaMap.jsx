@@ -4,6 +4,8 @@ import "leaflet/dist/leaflet.css";
 import { api, usingMock } from "../api";
 import { BAND } from "../bands";
 import { debounce, summaryLine, topRanked } from "./zones";
+import HeatBar from "./HeatBar";
+import { syncLeafletHeat } from "./heatLayer";
 
 const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const ago = (s) => (s == null ? "none" : s < 90 ? `${Math.round(s)} s ago` : `${Math.round(s / 60)} min ago`);
@@ -21,6 +23,8 @@ function IndiaMapLive() {
   const [data, setData] = useState({ zoom: 5, count: 0, truncated: false, junctions: [] });
   const [sel, setSel] = useState(null);
   const [err, setErr] = useState("");
+  const [heatOn, setHeatOn] = useState(true);
+  const heatRef = useRef(null);
   onSelRef.current = setSel;
 
   useEffect(() => {
@@ -47,6 +51,10 @@ function IndiaMapLive() {
     fetchView();
     return () => { fetchView.cancel(); req.current++; m.remove(); map.current = null; };
   }, []);
+
+  useEffect(() => {
+    syncLeafletHeat(map.current, heatRef, data.junctions.map((j) => ({ lat: j.lat, lng: j.lng, v: j.hazard })), "hazard", heatOn, 200);
+  }, [data, heatOn]);
 
   useEffect(() => {
     if (!layer.current) return;
@@ -94,6 +102,7 @@ function IndiaMapLive() {
         {err && <div className="error" role="alert">{err}</div>}
         <div ref={el} className="livemap" role="application" aria-label="Map of India with simulated junction fog levels" />
         <p className="hint" aria-live="polite">{summaryLine(data.count ?? data.junctions.length, data.zoom)}{data.truncated && " · Too many to show: zoom in"}</p>
+        <HeatBar metric="hazard" show={heatOn} onShow={setHeatOn} note="Colour = fog hazard (estimate between junctions)." />
         <div className="legend">{Object.entries(BAND).map(([k, v]) => <span key={k}><i style={{ background: v.color }} />{v.label}</span>)}</div>
         {sel && (
           <div className="detail">

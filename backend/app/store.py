@@ -99,6 +99,9 @@ class MemoryStore:
     def get_junction_state(self, jid):
         return self.junction_state.get(jid)
 
+    def list_junction_states(self):
+        return dict(self.junction_state)
+
     def put_junction_state(self, jid, st):
         self.junction_state[jid] = st
 

@@ -1,8 +1,34 @@
 """Glue between the store and the core engine (backend <-> core function calls)."""
+from datetime import datetime
 import math
+import os
 import time
+from zoneinfo import ZoneInfo
 
 from fogpace_core import fuse, hazard, live_alert
+
+TZ = ZoneInfo(os.getenv("FOGPACE_TZ", "Asia/Kolkata"))
+_CACHE = {}
+
+
+def local_hour(now):
+    return datetime.fromtimestamp(now, TZ).hour
+
+
+def _cached(store, kind, ttl, loader):
+    k = (id(store), kind)
+    hit = _CACHE.get(k)
+    if hit and time.monotonic() < hit[0]:
+        return hit[1]
+    val = loader()
+    if val:
+        _CACHE[k] = (time.monotonic() + ttl, val)
+    return val
+
+
+def cached_junctions(store, ttl=300):
+    return _cached(store, "junctions", ttl, store.list_junctions)
+
 
 STATION_KM_DEFAULT = 5.0   # demo: stations are assumed near their junctions
 
@@ -14,21 +40,27 @@ def haversine_km(lat1, lng1, lat2, lng2):
 
 
 def nearest_junction(store, lat, lng):
-    return min(store.list_junctions(), key=lambda j: haversine_km(lat, lng, j["lat"], j["lng"]))
+    return min(cached_junctions(store), key=lambda j: haversine_km(lat, lng, j["lat"], j["lng"]))
 
 
-def station_for(store, junction, now):
-    obs = store.latest_station(junction["station_id"])
+def station_for(store, junction, now, obs_cache=None):
+    sid = junction["station_id"]
+    if obs_cache is not None and sid in obs_cache:
+        obs = obs_cache[sid]
+    else:
+        obs = store.latest_station(sid)
+        if obs_cache is not None:
+            obs_cache[sid] = obs
     if not obs:
         return None
     return {"vis_m": obs["vis_m"], "rh": obs["rh"], "pm25": obs["pm25"],
             "dist_km": junction.get("station_km", STATION_KM_DEFAULT), "age_s": now - obs["ts"]}
 
 
-def fuse_junction(store, junction, now=None):
+def fuse_junction(store, junction, now=None, obs_cache=None):
     now = now or time.time()
     reports = store.live_reports(junction["junction_id"], now)
-    station = station_for(store, junction, now)
+    station = station_for(store, junction, now, obs_cache=obs_cache)
     state = fuse(reports, station)
     provenance = "live" if state["confidence"] == "ok" else "estimate"
     return {**state, "pm25": station["pm25"] if station else None,
@@ -36,25 +68,45 @@ def fuse_junction(store, junction, now=None):
             "station_km": station["dist_km"] if station else None, "provenance": provenance}
 
 
-def state_for(store, junction, now=None):
+def state_for(store, junction, now=None, obs_cache=None):
     """Saved junction state, or a fresh one (fused + scored) if the fusion job has not run yet."""
     st = store.get_junction_state(junction["junction_id"])
     if st:
         return st
     now = now or time.time()
-    hour = time.gmtime(now).tm_hour
-    st = fuse_junction(store, junction, now)
+    hour = local_hour(now)
+    st = fuse_junction(store, junction, now, obs_cache=obs_cache)
     st["score"] = hazard(st, [hour], now_hour=hour)[0]
     return st
 
 
+def states_for_all(store, junctions, now=None, ttl=15):
+    """Load all junction states in 1 batch read (with a short warm-container cache)."""
+    def load():
+        saved = store.list_junction_states()
+        t = now or time.time()
+        hour = local_hour(t)
+        obs_cache, out = {}, {}
+        for j in junctions:
+            jid = j["junction_id"]
+            st = saved.get(jid)
+            if not st:
+                st = fuse_junction(store, j, t, obs_cache=obs_cache)
+                st["score"] = hazard(st, [hour], now_hour=hour)[0]
+            out[jid] = st
+        return out
+    return load() if now is not None else _cached(store, "states", ttl, load)
+
+
 def run_fusion(store, now=None):
     """Fusion job (every 5 min): writes junction_state, raises live alerts."""
+    _CACHE.pop((id(store), "states"), None)
     now = now or time.time()
-    hour = time.gmtime(now).tm_hour
-    for j in store.list_junctions():
+    hour = local_hour(now)
+    obs_cache = {}
+    for j in cached_junctions(store):
         jid = j["junction_id"]
-        st = fuse_junction(store, j, now)
+        st = fuse_junction(store, j, now, obs_cache=obs_cache)
         st["score"] = hazard(st, [hour], now_hour=hour)[0]
         st["updated_at"] = now
         store.put_junction_state(jid, st)
@@ -80,11 +132,8 @@ def slot_hour(slot):
 
 def junction_scores(store, slots, now=None):
     now = now or time.time()
-    hour = time.gmtime(now).tm_hour
+    hour = local_hour(now)
     hours = [slot_hour(s) for s in slots]
-    out = {}
-    for j in store.list_junctions():
-        jid = j["junction_id"]
-        st = state_for(store, j)
-        out[jid] = hazard(st, hours, now_hour=hour)
-    return out
+    junctions = cached_junctions(store)
+    states = states_for_all(store, junctions, now=now)
+    return {j["junction_id"]: hazard(states[j["junction_id"]], hours, now_hour=hour) for j in junctions}

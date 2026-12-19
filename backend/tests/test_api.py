@@ -89,7 +89,11 @@ def test_officers_hides_age(client):
     assert set(o) == {"id", "name", "tier", "skill", "exposure_today", "weights"}
 
 
-def test_infeasible_roster_returns_diagnosis_and_partial(client):
+def test_infeasible_roster_returns_diagnosis_and_partial(client, monkeypatch):
+    from datetime import datetime
+    import time
+    t = datetime(2026, 12, 19, 21, 0, tzinfo=service.TZ).timestamp()
+    monkeypatch.setattr(time, "time", lambda: t)
     c, store = client
     for o in store.officers.values():
         o["tier"] = "restricted"          # nobody may take a high-hazard post
@@ -198,3 +202,26 @@ def test_make_store_demo_env(monkeypatch):
     assert len(make_store().reports) > 100
     monkeypatch.setenv("FOGPACE_DEMO", "0")
     assert make_store().reports == []
+
+
+def test_verify_jwt_rejects_unsigned_and_expired(client, monkeypatch):
+    import time
+    from app.auth import _b64
+    c, _ = client
+    monkeypatch.setenv("FOGPACE_VERIFY_JWT", "1")
+    assert c.get("/junctions", headers=POLICE).status_code == 401
+    expired = f"{_b64({'alg': 'RS256'})}.{_b64({'cognito:groups': ['police'], 'exp': time.time() - 10})}."
+    assert c.get("/junctions", headers={"Authorization": f"Bearer {expired}"}).status_code == 401
+    valid = f"{_b64({'alg': 'RS256'})}.{_b64({'cognito:groups': ['police'], 'exp': time.time() + 60})}."
+    assert c.get("/junctions", headers={"Authorization": f"Bearer {valid}"}).status_code == 200
+
+
+def test_optimizations_preserve_contract_and_cache_headers(client):
+    c, store = client
+    r_j = c.get("/junctions", headers=POLICE)
+    r_rj = c.get("/rider/junctions", headers=RIDER)
+    assert r_j.headers.get("cache-control") == "private, max-age=15"
+    assert r_rj.headers.get("cache-control") == "private, max-age=15"
+    ids = list(store.officers)
+    r = c.post("/roster", headers=POLICE, json={"slots": SLOTS, "officer_ids": ids, "include_stability": False}).json()
+    assert r["feasible"] is True and r["stability_pct"] is None and len(r["assignments"]) == len(store.junctions) * len(SLOTS)

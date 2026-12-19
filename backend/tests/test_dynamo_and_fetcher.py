@@ -28,9 +28,16 @@ class FakeTable:
     def scan(self, **kw):
         return {"Items": list(self.items.values())}
 
-    def update_item(self, Key, ExpressionAttributeValues, **kw):
+    def update_item(self, Key, UpdateExpression="", ExpressionAttributeValues=None, **kw):
         i = self.items[tuple(Key[k] for k in self.keys)]
-        i["status"], i["decided_at"] = ExpressionAttributeValues[":s"], ExpressionAttributeValues[":d"]
+        vals = ExpressionAttributeValues or {}
+        if UpdateExpression.startswith("REMOVE "):
+            i.pop(UpdateExpression.split()[1], None)
+        elif ":w" in vals:
+            i["weights"] = vals[":w"]
+        else:
+            i["status"], i["decided_at"] = vals[":s"], vals[":d"]
+        return {"Attributes": dict(i)} if kw.get("ReturnValues") == "ALL_NEW" else {}
 
     def query(self, KeyConditionExpression, ScanIndexForward=True, Limit=None):
         conds = []
@@ -130,3 +137,37 @@ def test_dynamo_recent_reports_anonymous_and_expiring(store):
     store.put_report("J1", "lt200", now - 10)                           # old-style report, no position
     rows = store.recent_reports(now)
     assert len(rows) == 1 and set(rows[0]) == {"lat", "lng", "vis_class", "age_s"}
+
+
+def test_dynamo_weights_optional_live_and_handlers(store, monkeypatch):
+    import handlers
+    from app import service
+    from app.store import _seed
+    assert store.list_live() == []
+    store.put_live("s1", "Rider 1", 13.0, 77.5, 0)
+    store.delete_live("s1")
+    for o in _seed("officers.json"):
+        store.t_officers.put_item(Item=to_ddb(o))
+    w = {"age": 0, "health": 0, "skill": 1, "freshness": 0}
+    assert store.set_officer_weights("O1", w)["weights"] == w
+    assert "weights" not in store.set_officer_weights("O1", None)
+    monkeypatch.setattr(handlers, "store", store)
+    assert handlers.seed({}, None) == {"ok": True}
+    assert handlers.fusion({}, None)["junctions"] == len(store.list_junctions())
+    assert len(store.list_junction_states()) == len(store.list_junctions())
+    # Verify latest_roster uses the O(1) LATEST pointer without scanning
+    store.put_roster("r1", {"roster_id": "r1"}, 100.0)
+    monkeypatch.setattr(store.t_rosters, "scan", lambda **kw: (_ for _ in ()).throw(AssertionError("should not scan")))
+    assert store.latest_roster()["roster_id"] == "r1"
+    # Verify run_fusion deduplicates latest_station per station_id
+    calls = []
+    orig = store.latest_station
+    monkeypatch.setattr(store, "latest_station", lambda sid: calls.append(sid) or orig(sid))
+    service.run_fusion(store, now=time.time())
+    assert len(calls) <= 2
+    monkeypatch.setattr(station_fetcher, "run", lambda s: 2)
+    assert handlers.stations({}, None) == {"written": 2}
+    res = handlers.api({"version": "2.0", "routeKey": "GET /health", "rawPath": "/health",
+                        "rawQueryString": "", "headers": {},
+                        "requestContext": {"http": {"method": "GET", "path": "/health", "sourceIp": "127.0.0.1"}}}, None)
+    assert res["statusCode"] == 200

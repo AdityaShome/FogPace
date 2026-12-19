@@ -281,7 +281,8 @@ def _stability(officers, scores, slots, weights, tier_overrides, base, officer_w
     return round(100 * same / total) if total else 100
 
 
-def roster(officers, scores, slots, weights=None, tier_overrides=None, officer_weights=None, balance=DEFAULT_BALANCE):
+def roster(officers, scores, slots, weights=None, tier_overrides=None, officer_weights=None, balance=DEFAULT_BALANCE,
+           include_stability=True):
     """Same body as the POST /roster response.
 
     officer_weights: {officer_id: {age,health,skill,freshness} | None} replaces the global
@@ -307,6 +308,7 @@ def roster(officers, scores, slots, weights=None, tier_overrides=None, officer_w
     fair = round_robin_fair(officers, scores, slots, tier_overrides)
     metrics["baseline_fair"] = {**_metrics(fair, officers, scores),
                                 "unstaffed": sum(a["officer_id"] is None for a in fair)}
+    stab = _stability(officers, scores, slots, weights, tier_overrides, asg, officer_weights, balance) if include_stability else None
     return {"feasible": True, "unmet_rule": None, "assignments": asg, "metrics": metrics,
-            "stability_pct": _stability(officers, scores, slots, weights, tier_overrides, asg, officer_weights, balance),
+            "stability_pct": stab,
             "custom_weights": custom}

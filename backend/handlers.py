@@ -1,26 +1,43 @@
-"""Lambda entry points. All three share the code in app/ and the core layer."""
-from mangum import Mangum
+"""Lambda entry points. All handlers lazy-load only what they need on cold start."""
+store = None
+_api = None
 
-from app import service, station_fetcher
-from app.main import app, store
 
-api = Mangum(app)
+def _store():
+    global store
+    if store is None:
+        from app.store import make_store
+        store = make_store()
+    return store
+
+
+def api(event, context):
+    global _api
+    if _api is None:
+        from mangum import Mangum
+        from app.main import app
+        _api = Mangum(app)
+    return _api(event, context)
 
 
 def fusion(event, context):          # EventBridge, every 5 min
-    service.run_fusion(store)
-    return {"junctions": len(store.list_junctions())}
+    from app import service
+    s = _store()
+    service.run_fusion(s)
+    return {"junctions": len(s.list_junctions())}
 
 
 def stations(event, context):        # EventBridge, every 15 min
-    return {"written": station_fetcher.run(store)}
+    from app import station_fetcher
+    return {"written": station_fetcher.run(_store())}
 
 
 def seed(event, context):            # one-off: load junctions + officers from core/sim
     from app.store import _seed
     from app.dynamo_store import to_ddb
+    s = _store()
     for j in _seed("junctions.json"):
-        store.t_junctions.put_item(Item=to_ddb(j))
+        s.t_junctions.put_item(Item=to_ddb(j))
     for o in _seed("officers.json"):
-        store.t_officers.put_item(Item=to_ddb(o))
+        s.t_officers.put_item(Item=to_ddb(o))
     return {"ok": True}

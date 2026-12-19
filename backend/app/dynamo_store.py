@@ -64,21 +64,28 @@ class DynamoStore:
         return [{"vis_class": i["vis_class"], "age_s": now - float(i["ts"])} for i in resp["Items"]]
 
     def recent_reports(self, now=None):
+        from boto3.dynamodb.conditions import Attr
         now = now or time.time()
+        fe = Attr("expires_at").gt(Decimal(str(now))) & Attr("lat").exists()
         return [{"lat": i["lat"], "lng": i["lng"], "vis_class": i["vis_class"], "age_s": now - i["ts"]}
-                for i in self._scan(self.t_reports) if i["expires_at"] > now and "lat" in i]
+                for i in self._scan(self.t_reports, FilterExpression=fe) if i["expires_at"] > now and "lat" in i]
 
     # live riders (opt-in; keyed by session, TTL attribute expires_at; reads still filter)
     def put_live(self, session, label, lat, lng, speed_kmh, now=None):
+        if not self.t_live:
+            return
         now = now or time.time()
         self.t_live.put_item(Item=to_ddb({"session": session, "label": label, "lat": lat, "lng": lng,
                                           "speed_kmh": speed_kmh, "updated_at": now,
                                           "expires_at": int(now + LIVE_TTL_S)}))
 
     def delete_live(self, session):
-        self.t_live.delete_item(Key={"session": session})
+        if self.t_live:
+            self.t_live.delete_item(Key={"session": session})
 
     def list_live(self, now=None):
+        if not self.t_live:
+            return []
         now = now or time.time()
         return [i for i in self._scan(self.t_live) if i["updated_at"] + LIVE_TTL_S > now]
 
@@ -102,26 +109,33 @@ class DynamoStore:
 
     def set_officer_weights(self, oid, weights):
         if weights is None:
-            self.t_officers.update_item(Key={"id": oid}, UpdateExpression="REMOVE weights")
+            resp = self.t_officers.update_item(Key={"id": oid}, UpdateExpression="REMOVE weights", ReturnValues="ALL_NEW")
         else:
-            self.t_officers.update_item(Key={"id": oid}, UpdateExpression="SET weights = :w",
-                                        ExpressionAttributeValues={":w": to_ddb(weights)})
-        return next(o for o in self.list_officers() if o["id"] == oid)
+            resp = self.t_officers.update_item(Key={"id": oid}, UpdateExpression="SET weights = :w",
+                                               ExpressionAttributeValues={":w": to_ddb(weights)}, ReturnValues="ALL_NEW")
+        return from_ddb(resp["Attributes"])
 
     # junction_state
     def get_junction_state(self, jid):
         r = self.t_state.get_item(Key={"junction_id": jid}).get("Item")
         return from_ddb(r) if r else None
 
+    def list_junction_states(self):
+        return {i["junction_id"]: i for i in self._scan(self.t_state)}
+
     def put_junction_state(self, jid, st):
         self.t_state.put_item(Item=to_ddb({**st, "junction_id": jid}))
 
-    # rosters: payload kept as a JSON string
+    # rosters: payload kept as a JSON string + "LATEST" pointer for O(1) lookup
     def put_roster(self, rid, payload, created_at):
-        self.t_rosters.put_item(Item={"roster_id": rid, "payload": json.dumps(payload),
-                                      "created_at": Decimal(str(created_at))})
+        item = {"payload": json.dumps(payload), "created_at": Decimal(str(created_at))}
+        self.t_rosters.put_item(Item={"roster_id": rid, **item})
+        self.t_rosters.put_item(Item={"roster_id": "LATEST", **item})
 
     def latest_roster(self):
+        r = self.t_rosters.get_item(Key={"roster_id": "LATEST"}).get("Item")
+        if r:
+            return json.loads(r["payload"])
         items = self._scan(self.t_rosters)
         return json.loads(max(items, key=lambda r: r["created_at"])["payload"]) if items else None
 

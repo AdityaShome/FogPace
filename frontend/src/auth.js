@@ -35,6 +35,23 @@ export async function cognitoLogin(email, password) {
   return save({ token, role });
 }
 
+export async function cognitoSignUp({ name, email, password }) {
+  if (!cognitoEnabled) throw new Error("Backend authentication is not configured.");
+  const r = await fetch(`https://cognito-idp.${region}.amazonaws.com/`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-amz-json-1.1", "X-Amz-Target": "AWSCognitoIdentityProviderService.SignUp" },
+    body: JSON.stringify({
+      ClientId: clientId,
+      Username: email,
+      Password: password,
+      UserAttributes: [{ Name: "name", Value: name }, { Name: "email", Value: email }],
+    }),
+  });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.message || "Sign up failed");
+  return data;
+}
+
 function save(s) { localStorage.setItem(KEY, JSON.stringify(s)); return s; }
 export const loadSession = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
 export const logout = () => localStorage.removeItem(KEY);

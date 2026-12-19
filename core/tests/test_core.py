@@ -278,3 +278,12 @@ def test_roster_can_skip_stability():
     offs, sc, sl = _big_case()
     r = roster(offs, sc, sl, include_stability=False)
     assert r["feasible"] and r["stability_pct"] is None and r["assignments"]
+
+
+def test_explain_parts_add_up_to_hazard():
+    from fogpace_core import explain, hazard
+    st = {"band": "dense", "pm25": 90}
+    for h in (2, 9, 20):
+        e = explain(st, h, now_hour=5)
+        assert abs(e["fog"] + e["smog"] + e["night"] - e["total"]) < 1e-3
+        assert e["total"] == hazard(st, [h], now_hour=5)[0]

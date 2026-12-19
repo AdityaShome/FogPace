@@ -33,3 +33,19 @@ def test_validation():
            f"{Q}&hour=24"]
     for q in bad:
         assert c.get(f"/zones/junctions?{q}", headers=P).status_code == 400, q
+
+
+def test_roster_for_another_city():
+    from fastapi.testclient import TestClient
+    from app import main
+    from app.auth import dev_token
+    c = TestClient(main.app)
+    h = {"Authorization": "Bearer " + dev_token("police")}
+    js = c.get("/zones/city/mumbai/junctions", headers=h).json()
+    assert 5 <= len(js) <= 20 and all(j["id"].startswith("mumbai-") for j in js)
+    ids = [o["id"] for o in main.store.list_officers()][:40]
+    r = c.post("/roster", headers=h, json={"slots": ["22:00", "23:00"], "officer_ids": ids, "city": "mumbai"}).json()
+    rows = r.get("assignments") or r.get("partial_assignments")
+    assert rows and {a["junction_id"] for a in rows} <= {j["id"] for j in js}
+    assert c.post("/roster", headers=h, json={"slots": ["22:00"], "officer_ids": ids, "city": "atlantis"}).status_code == 400
+    assert c.get("/zones/city/atlantis/junctions", headers=h).status_code == 400

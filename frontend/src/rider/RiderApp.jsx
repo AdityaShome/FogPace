@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, usingMock } from "../api";
 import { BAND, PROV } from "../bands";
 import RiderMap from "./RiderMap";
+import JunctionCard from "../console/JunctionCard";
+import HeatBar from "../console/HeatBar";
 import { enqueue, flush, pending } from "../queue";
 import { CONSENT, newSession } from "../live";
 
@@ -54,6 +56,8 @@ function saveMyReports(list) {
 }
 
 export default function RiderApp() {
+  const [heatOn, setHeatOn] = useState(true);
+  const [selJ, setSelJ] = useState(null);           // junction picked on the map (opens the card)
   const [pos, setPos] = useState(DEFAULT_POS);
   const [gps, setGps] = useState("pending");          // pending | live | unavailable
   const [speed, setSpeed] = useState(0);              // km/h
@@ -405,7 +409,11 @@ export default function RiderApp() {
               nearestId={advice?.junction_id}
               routeCoords={advice?.route_coords}
               onMove={gps === "live" ? undefined : setPos}
+              onSelect={setSelJ}
+              showHeat={heatOn}
             />
+            <HeatBar metric="hazard" show={heatOn} onShow={setHeatOn} note="Colour = fog hazard near you (estimate between junctions)." />
+            {selJ && <JunctionCard key={selJ} id={selJ} role="rider" onClose={() => setSelJ(null)} />}
 
             <div style={{ padding: "10px 16px 16px" }}>
               <p className="meta" style={{ marginTop: 0 }}>

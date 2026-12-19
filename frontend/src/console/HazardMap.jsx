@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { BAND } from "../bands";
 import { api, usingMock } from "../api";
 import { PRIVACY_NOTE, riderTip } from "../live";
+import { METRICS, cssGradient, heatImage } from "./heat";
+import JunctionCard from "./JunctionCard";
 
-const ago = (s) => (s == null ? "none" : s < 90 ? `${Math.round(s)} s ago` : `${Math.round(s / 60)} min ago`);
+const Map3D = lazy(() => import("./Map3D"));
+
 const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
 const LEGEND_TIERS = [
@@ -21,16 +24,10 @@ function provenanceInfo(provenance) {
   return { cls: "simulated", label: "SIMULATED" };
 }
 
-function formatUpdated(ts) {
-  if (!ts) return "—";
-  const d = ts instanceof Date ? ts : new Date(ts);
-  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-}
-
 // Real map (Leaflet + OpenStreetMap data). Each junction is a dot coloured by fog band,
 // with a soft circle around it that grows with hazard.
-function LiveMap({ junctions, selectedId, onSelect, riders = [] }) {
-  const el = useRef(null), map = useRef(null), layer = useRef(null), fitted = useRef(false), rl = useRef(null);
+function LiveMap({ junctions, selectedId, onSelect, riders = [], metric = "hazard", showHeat = false }) {
+  const el = useRef(null), map = useRef(null), layer = useRef(null), fitted = useRef(false), rl = useRef(null), heat = useRef(null);
 
   useEffect(() => {
     map.current = L.map(el.current, { zoomControl: true, attributionControl: true }).setView([12.9716, 77.5946], 11);
@@ -42,6 +39,17 @@ function LiveMap({ junctions, selectedId, onSelect, riders = [] }) {
     rl.current = L.layerGroup().addTo(map.current);
     return () => { map.current.remove(); map.current = null; };
   }, []);
+
+  useEffect(() => {
+    if (!map.current) return;
+    if (heat.current) { heat.current.remove(); heat.current = null; }
+    const img = showHeat ? heatImage(junctions, metric) : null;
+    if (img) {
+      const { south, north, west, east } = img.bounds;
+      heat.current = L.imageOverlay(img.url, [[south, west], [north, east]], { opacity: 0.9, interactive: false }).addTo(map.current);
+      heat.current.bringToBack();
+    }
+  }, [junctions, metric, showHeat]);
 
   useEffect(() => {
     if (!map.current) return;
@@ -95,6 +103,9 @@ function LiveMap({ junctions, selectedId, onSelect, riders = [] }) {
 export default function HazardMap({ junctions, selected, onSelect, updated }) {
   const [showRiders, setShowRiders] = useState(false);
   const [riders, setRiders] = useState([]);
+  const [view3d, setView3d] = useState(false);
+  const [metric, setMetric] = useState("hazard");
+  const [showHeat, setShowHeat] = useState(true);
   useEffect(() => {
     if (!showRiders) { setRiders([]); return; }
     let on = true;
@@ -108,7 +119,6 @@ export default function HazardMap({ junctions, selected, onSelect, updated }) {
   const ranked = [...junctions].sort((a, b) => b.hazard - a.hazard);
   const sel = selected ? junctions.find((j) => j.id === selected) : null;
   const mapProv = provenanceInfo(junctions[0]?.provenance);
-  const selProv = sel ? provenanceInfo(sel.provenance) : null;
 
   return (
     <div className="mapgrid">
@@ -150,7 +160,31 @@ export default function HazardMap({ junctions, selected, onSelect, updated }) {
           <span className={`prov-badge ${mapProv.cls}`}>{mapProv.label}</span>
         </div>
         <p className="hint">{PRIVACY_NOTE}</p>
-        <LiveMap junctions={junctions} selectedId={sel?.id} onSelect={onSelect} riders={riders} />
+        <div className="maptools" role="group" aria-label="Map view">
+          <div className="seg" role="group" aria-label="Layer">
+            {Object.entries(METRICS).map(([k, m]) => (
+              <button key={k} type="button" className={metric === k ? "on" : ""} aria-pressed={metric === k} onClick={() => setMetric(k)}>{m.label}</button>
+            ))}
+          </div>
+          <div className="seg" role="group" aria-label="Dimension">
+            <button type="button" className={!view3d ? "on" : ""} aria-pressed={!view3d} onClick={() => setView3d(false)}>2D</button>
+            <button type="button" className={view3d ? "on" : ""} aria-pressed={view3d} onClick={() => setView3d(true)}>3D</button>
+          </div>
+          <label className="share"><input type="checkbox" checked={showHeat} onChange={(e) => setShowHeat(e.target.checked)} /> Colour gradient</label>
+        </div>
+        {view3d ? (
+          <Suspense fallback={<div className="livemap"><p className="hint" style={{ padding: 16 }}>Loading 3D map…</p></div>}>
+            <Map3D junctions={junctions} metric={metric} showHeat={showHeat} selectedId={sel?.id} onSelect={onSelect} riders={riders} />
+          </Suspense>
+        ) : (
+          <LiveMap junctions={junctions} selectedId={sel?.id} onSelect={onSelect} riders={riders} metric={metric} showHeat={showHeat} />
+        )}
+        <div className="scale" aria-label={`${METRICS[metric].label} colour scale`}>
+          <span>{METRICS[metric].min === 0 ? "Low" : `${METRICS[metric].min}`}</span>
+          <i style={{ background: cssGradient(metric) }} />
+          <span>{metric === "pm25" ? `${METRICS[metric].max}+ µg/m³ (high)` : "High"}</span>
+          <small>{view3d ? "Column height = same value. " : ""}Colours between points are an estimate.</small>
+        </div>
         <div className="legend" aria-label="Hazard severity legend">
           {LEGEND_TIERS.map((t) => (
             <span key={t.text}>
@@ -161,32 +195,7 @@ export default function HazardMap({ junctions, selected, onSelect, updated }) {
         </div>
 
         {sel ? (
-          <div className="detail" role="region" aria-label={`Details for ${sel.name}`}>
-            <div className="detail-head">
-              <div>
-                <h3>{sel.name}</h3>
-                <div className="row" style={{ justifyContent: "flex-start", gap: 8 }}>
-                  <span className="pill" style={{ background: BAND[sel.band].color }}>{BAND[sel.band].label}</span>
-                  <span className={`prov-badge ${selProv.cls}`}>{selProv.label}</span>
-                </div>
-              </div>
-              <button type="button" className="detail-close" onClick={() => onSelect(null)} aria-label="Close junction details">
-                Close
-              </button>
-            </div>
-            <dl style={{ gridColumn: "1 / -1" }}>
-              <dt>Hazard severity</dt><dd>{BAND[sel.band].label}</dd>
-              <dt>Hazard score</dt><dd>{sel.hazard.toFixed(2)}</dd>
-              <dt>Rider reports</dt><dd>{sel.reports} (oldest {ago(sel.oldest_report_s)})</dd>
-              {sel.label && <><dt>Visibility</dt><dd>{sel.label.replace("_", "/")}</dd></>}
-              <dt>Last updated</dt><dd>{formatUpdated(sel.updated_at || updated)}</dd>
-              <dt>Data source</dt>
-              <dd>
-                {selProv.label}
-                {sel.station_km != null ? ` · station ${sel.station_km} km away` : ""}
-              </dd>
-            </dl>
-          </div>
+          <JunctionCard key={sel.id} id={sel.id} role="police" onClose={() => onSelect(null)} />
         ) : (
           <p className="hint" style={{ padding: "10px 16px", margin: 0, borderTop: "1px solid var(--line)" }}>
             Click any junction marker on the map or in the list to view details.

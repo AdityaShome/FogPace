@@ -164,7 +164,7 @@ def test_dynamo_weights_optional_live_and_handlers(store, monkeypatch):
     orig = store.latest_station
     monkeypatch.setattr(store, "latest_station", lambda sid: calls.append(sid) or orig(sid))
     service.run_fusion(store, now=time.time())
-    assert len(calls) <= 2
+    assert len(calls) == len(set(calls)) < len(store.list_junctions())   # once per station, not per junction
     monkeypatch.setattr(station_fetcher, "run", lambda s: 2)
     assert handlers.stations({}, None) == {"written": 2}
     res = handlers.api({"version": "2.0", "routeKey": "GET /health", "rawPath": "/health",

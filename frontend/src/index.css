@@ -453,3 +453,14 @@ td.heat.gap span { color: #b91c1c; letter-spacing: .06em; font-size: .8rem; }
 .linkbtn { background: none; border: 0; min-height: 0; color: #1d4ed8; cursor: pointer; text-decoration: underline; padding: 0 0 0 8px; font: inherit; font-weight: 600; }
 .linkbtn:hover:not(:disabled) { background: none; color: #0b1f6b; }
 .note { border: 1px solid #bfdbfe; background: rgba(239, 246, 255, 0.8); border-radius: 10px; padding: 8px 12px; }
+
+/* map tools: layer, 2D/3D, gradient */
+.maptools { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 4px 16px 10px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; background: transparent; padding: 6px 12px; font-size: .85rem; cursor: pointer; color: var(--mute); }
+.seg button.on { background: #1d4ed8; color: #fff; }
+.scale { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 16px; font-size: .8rem; color: var(--mute); border-top: 1px solid var(--line); }
+.scale i { display: inline-block; width: 180px; height: 10px; border-radius: 5px; }
+.scale small { margin-left: auto; }
+.map3d { position: relative; }
+.maplibregl-popup-content { font-size: .8rem; padding: 8px 10px; }

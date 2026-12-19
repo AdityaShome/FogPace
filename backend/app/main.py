@@ -145,7 +145,7 @@ def junctions(response: Response, _=Depends(require("police"))):
         jid = j["junction_id"]
         st = states[jid]
         out.append({"id": jid, "name": j["name"], "lat": j["lat"], "lng": j["lng"],
-                    "hazard": st["score"], "band": st["band"], "label": st["label"],
+                    "hazard": st["score"], "band": st["band"], "label": st["label"], "pm25": st.get("pm25"),
                     "reports": st["n_reports"], "oldest_report_s": st["oldest_report_s"],
                     "station_km": st["station_km"], "provenance": st["provenance"]})
     return out

@@ -67,7 +67,7 @@ export const mock = {
     return delay(junctions.map((j) => {
       const s = state[j.junction_id];
       return { id: j.junction_id, name: j.name, lat: j.lat, lng: j.lng, hazard: hazardOf(s.band), band: s.band,
-        label: s.band === "none" ? "clear" : "fog", reports: s.reports, oldest_report_s: s.oldest, station_km: 3.1, provenance: "simulated" };
+        label: s.band === "none" ? "clear" : "fog", pm25: 55 + ([...j.junction_id].reduce((h, c) => h * 31 + c.charCodeAt(0), 7) % 70), reports: s.reports, oldest_report_s: s.oldest, station_km: 3.1, provenance: "simulated" };
     }));
   },
   async officers() {

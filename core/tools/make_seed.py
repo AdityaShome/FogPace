@@ -27,8 +27,9 @@ JUNCTIONS = [
     ("J25", "Kengeri", 12.9177, 77.4830), ("J26", "Meenakshi Mall, Bannerghatta Rd", 12.8950, 77.5970),
     ("J27", "Hennur", 13.0390, 77.6400), ("J28", "Kempegowda Airport Rd", 13.1986, 77.7066),
 ]
-# Open-Meteo grid points (simulated stations): HAL area and the airport.
-STATIONS = {"S1": (12.9500, 77.6680), "S2": (13.1986, 77.7066)}
+# Open-Meteo grid points (simulated stations) spread over Bengaluru, so air quality differs by area.
+STATIONS = {"S1": (12.9500, 77.6680), "S2": (13.1986, 77.7066), "S3": (13.0285, 77.5197),
+            "S4": (12.9250, 77.5938), "S5": (12.9698, 77.7500), "S6": (13.0358, 77.5970)}
 
 def nearest_station(lat, lng):
     return min(STATIONS, key=lambda s: math.hypot(lat - STATIONS[s][0], lng - STATIONS[s][1]))

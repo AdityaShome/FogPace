@@ -4,7 +4,7 @@
   "name": "Silk Board",
   "lat": 12.9177,
   "lng": 77.6238,
-  "station_id": "S1"
+  "station_id": "S4"
  },
  {
   "junction_id": "J2",
@@ -18,7 +18,7 @@
   "name": "Hebbal Flyover",
   "lat": 13.0358,
   "lng": 77.597,
-  "station_id": "S1"
+  "station_id": "S6"
  },
  {
   "junction_id": "J4",
@@ -32,21 +32,21 @@
   "name": "Electronic City Toll",
   "lat": 12.8452,
   "lng": 77.6602,
-  "station_id": "S1"
+  "station_id": "S4"
  },
  {
   "junction_id": "J6",
   "name": "Majestic / KSR",
   "lat": 12.9767,
   "lng": 77.5713,
-  "station_id": "S1"
+  "station_id": "S4"
  },
  {
   "junction_id": "J7",
   "name": "MG Road",
   "lat": 12.9756,
   "lng": 77.6066,
-  "station_id": "S1"
+  "station_id": "S4"
  },
  {
   "junction_id": "J8",
@@ -60,35 +60,35 @@
   "name": "Koramangala",
   "lat": 12.9352,
   "lng": 77.6245,
-  "station_id": "S1"
+  "station_id": "S4"
  },
  {
   "junction_id": "J10",
   "name": "Jayanagar 4th Block",
   "lat": 12.925,
   "lng": 77.5938,
-  "station_id": "S1"
+  "station_id": "S4"
  },
  {
   "junction_id": "J11",
   "name": "Banashankari",
   "lat": 12.9255,
   "lng": 77.5468,
-  "station_id": "S1"
+  "station_id": "S4"
  },
  {
   "junction_id": "J12",
   "name": "Yeshwanthpur",
   "lat": 13.0285,
   "lng": 77.5409,
-  "station_id": "S1"
+  "station_id": "S3"
  },
  {
   "junction_id": "J13",
   "name": "Mekhri Circle",
   "lat": 13.0145,
   "lng": 77.58,
-  "station_id": "S1"
+  "station_id": "S6"
  },
  {
   "junction_id": "J14",
@@ -102,7 +102,7 @@
   "name": "Whitefield",
   "lat": 12.9698,
   "lng": 77.75,
-  "station_id": "S1"
+  "station_id": "S5"
  },
  {
   "junction_id": "J16",
@@ -123,7 +123,7 @@
   "name": "Madiwala",
   "lat": 12.9226,
   "lng": 77.6174,
-  "station_id": "S1"
+  "station_id": "S4"
  },
  {
   "junction_id": "J19",
@@ -137,56 +137,56 @@
   "name": "Richmond Circle",
   "lat": 12.966,
   "lng": 77.596,
-  "station_id": "S1"
+  "station_id": "S4"
  },
  {
   "junction_id": "J21",
   "name": "Nagawara",
   "lat": 13.045,
   "lng": 77.62,
-  "station_id": "S1"
+  "station_id": "S6"
  },
  {
   "junction_id": "J22",
   "name": "Yelahanka",
   "lat": 13.1005,
   "lng": 77.5963,
-  "station_id": "S2"
+  "station_id": "S6"
  },
  {
   "junction_id": "J23",
   "name": "Peenya",
   "lat": 13.0285,
   "lng": 77.5197,
-  "station_id": "S1"
+  "station_id": "S3"
  },
  {
   "junction_id": "J24",
   "name": "Nayandahalli",
   "lat": 12.943,
   "lng": 77.53,
-  "station_id": "S1"
+  "station_id": "S4"
  },
  {
   "junction_id": "J25",
   "name": "Kengeri",
   "lat": 12.9177,
   "lng": 77.483,
-  "station_id": "S1"
+  "station_id": "S4"
  },
  {
   "junction_id": "J26",
   "name": "Meenakshi Mall, Bannerghatta Rd",
   "lat": 12.895,
   "lng": 77.597,
-  "station_id": "S1"
+  "station_id": "S4"
  },
  {
   "junction_id": "J27",
   "name": "Hennur",
   "lat": 13.039,
   "lng": 77.64,
-  "station_id": "S1"
+  "station_id": "S6"
  },
  {
   "junction_id": "J28",

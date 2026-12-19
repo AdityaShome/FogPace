@@ -26,4 +26,7 @@ def load_demo(store, now=None):
         loaded += 1
     store.put_station_obs("S1", vis_m=1500, rh=82, pm25=70, ts=now)
     store.put_station_obs("S2", vis_m=800, rh=94, pm25=60, ts=now)
-    return {"reports": loaded, "skipped": skipped, "stations": 2}
+    # more points so the pollution map has real variation (simulated values; Peenya is industrial)
+    for sid, vis, rh, pm in (("S3", 1100, 88, 118), ("S4", 1500, 80, 88), ("S5", 1500, 79, 74), ("S6", 900, 92, 96)):
+        store.put_station_obs(sid, vis_m=vis, rh=rh, pm25=pm, ts=now)
+    return {"reports": loaded, "skipped": skipped, "stations": 6}

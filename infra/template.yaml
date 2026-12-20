@@ -86,13 +86,11 @@ Resources:
   ApiLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-api
       RetentionInDays: 7
 
   ApiFunction:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: !Sub ${AWS::StackName}-api
       CodeUri: ../backend
       Handler: handlers.api
       MemorySize: 512
@@ -127,13 +125,11 @@ Resources:
   FusionLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-fusion
       RetentionInDays: 7
 
   FusionFunction:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: !Sub ${AWS::StackName}-fusion
       CodeUri: ../backend
       Handler: handlers.fusion
       LoggingConfig: {LogGroup: !Ref FusionLogGroup}
@@ -153,13 +149,11 @@ Resources:
   StationFetcherLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-stations
       RetentionInDays: 7
 
   StationFetcherFunction:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: !Sub ${AWS::StackName}-stations
       CodeUri: ../backend
       Handler: handlers.stations
       LoggingConfig: {LogGroup: !Ref StationFetcherLogGroup}
@@ -173,13 +167,11 @@ Resources:
   SeedLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-seed
       RetentionInDays: 7
 
   SeedFunction:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: !Sub ${AWS::StackName}-seed
       CodeUri: ../backend
       Handler: handlers.seed
       Timeout: 30

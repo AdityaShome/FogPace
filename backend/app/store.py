@@ -47,14 +47,23 @@ class MemoryStore:
                 self.officers[o["id"]] = o
 
     # reports (TTL 15 min, like DynamoDB TTL)
-    def put_report(self, junction_id, vis_class, now=None, lat=None, lng=None, hazard="fog", owner_sub=None):
+    def put_report(self, junction_id, vis_class, now=None, lat=None, lng=None, hazard="fog", owner_sub=None, reporter_hash=None):
         """lat/lng must already be coarsened by the caller (privacy: ~500 m grid).
-        owner_sub only stops the reporter voting on their own report (stored as a salted hash)."""
+        owner_sub only stops the reporter voting on their own report (stored as a salted hash).
+        reporter_hash: one rider counts once per junction and hazard type, so a newer report replaces their older one."""
         now = now or time.time()
         rid = "rep_" + uuid.uuid4().hex[:10]
-        self.reports.append({"report_id": rid, "junction_id": junction_id, "vis_class": vis_class,
-                             "ts": now, "expires_at": now + REPORT_TTL_S, "lat": lat, "lng": lng,
-                             "hazard": hazard, "confirms": 0, "disputes": 0, "voters": {voter_key(owner_sub, rid)} if owner_sub is not None else set()})
+        if reporter_hash:
+            self.reports = [r for r in self.reports
+                            if not (r["junction_id"] == junction_id and r.get("reporter_hash") == reporter_hash
+                                    and r.get("hazard", "fog") == hazard)]
+        row = {"report_id": rid, "junction_id": junction_id, "vis_class": vis_class,
+               "ts": now, "expires_at": now + REPORT_TTL_S, "lat": lat, "lng": lng,
+               "hazard": hazard, "confirms": 0, "disputes": 0,
+               "voters": {voter_key(owner_sub, rid)} if owner_sub is not None else set()}
+        if reporter_hash:
+            row["reporter_hash"] = reporter_hash
+        self.reports.append(row)
         return rid, now + REPORT_TTL_S
 
     def vote_report(self, report_id, voter, vote, now=None):
@@ -128,6 +137,10 @@ class MemoryStore:
 
     def list_officers(self):
         return list(self.officers.values())
+
+    def put_officer(self, officer):
+        self.officers[officer["id"]] = dict(officer)
+        return self.officers[officer["id"]]
 
     def set_officer_weights(self, oid, weights):
         """Save (or clear, with None) an officer's own fitness weights."""

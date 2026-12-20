@@ -30,6 +30,7 @@ const real = {
   junctionDetail: (id) => call("GET", `/junctions/${encodeURIComponent(id)}/detail`),
   riderJunctionDetail: (id) => call("GET", `/rider/junctions/${encodeURIComponent(id)}/detail`),
   officers: () => call("GET", "/officers"),
+  addOfficer: (b) => call("POST", "/officers", b),
   roster: (b) => call("POST", "/roster", b),
   saveOfficerWeights: (id, weights) => call("PUT", `/officers/${id}/weights`, { weights }),
   zonesCities: () => call("GET", "/zones/cities"),

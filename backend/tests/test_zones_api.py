@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 
 from app import zones_api
 from app.auth import dev_token
+from fogpace_core import zones
 
 app = FastAPI()
 app.include_router(zones_api.router)
@@ -12,7 +13,8 @@ R = {"Authorization": f"Bearer {dev_token('rider')}"}
 Q = "south=28&west=76&north=29&east=78&zoom=12"
 
 
-def test_roles():
+def test_roles(monkeypatch):
+    monkeypatch.setattr(zones_api, "fetch_cities_weather", lambda client=None: {})
     for url in ("/zones/cities", f"/zones/junctions?{Q}"):
         assert c.get(url).status_code == 401
         assert c.get(url, headers=R).status_code == 403
@@ -23,7 +25,37 @@ def test_junctions_ok():
     j = c.get(f"/zones/junctions?{Q}&hour=6", headers=P).json()
     assert j["count"] == len(j["junctions"]) > 0
     assert all(x["provenance"] == "simulated" for x in j["junctions"])
-    assert c.get("/zones/cities", headers=P).json()[0]["fog_band"]
+    assert c.get("/zones/cities?hour=6", headers=P).json()[0]["fog_band"]
+
+
+def test_live_open_meteo_zones_and_fallback(monkeypatch):
+    class FakeResp:
+        def __init__(self, data): self._data = data
+        def json(self): return self._data
+
+    class FakeClient:
+        def get(self, url, params=None):
+            if "forecast" in url:
+                return FakeResp([{"current": {"visibility": 150.0, "relative_humidity_2m": 92}} for _ in zones.CITIES])
+            return FakeResp([{"current": {"pm2_5": 110.0}} for _ in zones.CITIES])
+        def close(self): pass
+
+    zones_api._LIVE_CACHE.update(exp=0.0, data={})
+    monkeypatch.setattr(zones_api.httpx, "Client", lambda timeout=4.0: FakeClient())
+    j = c.get(f"/zones/junctions?{Q}", headers=P).json()
+    assert j["junctions"] and all(x["provenance"] == "live" and x["band"] == "dense" and x["label"] == "fog" for x in j["junctions"])
+    cj = c.get("/zones/city/delhi/junctions", headers=P).json()
+    assert cj and all(x["provenance"] == "live" and x["pm25"] == 110.0 for x in cj)
+    cities = c.get("/zones/cities", headers=P).json()
+    assert cities[0]["provenance"] == "live" and cities[0]["fog_band"] == "dense"
+    scores = zones_api.city_scores("delhi", [22, 23])
+    assert len(scores) == len(cj) and all(len(v) == 2 for v in scores.values())
+
+    # Offline fallback returns simulated values without error
+    zones_api._LIVE_CACHE.update(exp=0.0, data={})
+    monkeypatch.setattr(zones_api.httpx, "Client", lambda timeout=4.0: (_ for _ in ()).throw(RuntimeError("offline")))
+    fb = c.get("/zones/city/delhi/junctions", headers=P).json()
+    assert fb and all(x["provenance"] == "simulated" for x in fb)
 
 
 def test_validation():

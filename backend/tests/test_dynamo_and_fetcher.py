@@ -138,11 +138,14 @@ def test_station_fetcher_tolerates_one_station_down():
 
 def test_dynamo_recent_reports_anonymous_and_expiring(store):
     now = time.time()
-    store.put_report("J3", "lt50", now - 60, lat=13.035, lng=77.595)
+    store.put_report("J3", "lt50", now - 60, lat=13.035, lng=77.595, reporter_hash="h1")
+    store.put_report("J3", "lt200", now - 20, lat=13.035, lng=77.595, reporter_hash="h1")  # same rider updates
     store.put_report("J3", "lt50", now - 5000, lat=13.035, lng=77.595)   # expired
     store.put_report("J1", "lt200", now - 10)                           # old-style report, no position
     rows = store.recent_reports(now)
     assert len(rows) == 1 and set(rows[0]) == {"id", "lat", "lng", "vis_class", "hazard", "confirms", "disputes", "age_s"}
+    live = store.live_reports("J3", now)
+    assert len(live) == 1 and live[0]["vis_class"] == "lt200"
 
 
 def test_dynamo_hazard_votes_and_road_hazards(store):

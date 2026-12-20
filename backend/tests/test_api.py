@@ -5,7 +5,8 @@ from app import main, service
 from app.auth import dev_token
 from app.store import MemoryStore
 
-RIDER = {"Authorization": f"Bearer {dev_token('rider')}"}
+RIDER = {"Authorization": f"Bearer {dev_token('rider', 'r1')}"}
+RIDER2 = {"Authorization": f"Bearer {dev_token('rider', 'r2')}"}
 POLICE = {"Authorization": f"Bearer {dev_token('police')}"}
 J3 = {"lat": 13.0358, "lng": 77.5970}   # Hebbal Flyover
 SLOTS = ["22:00", "23:00", "00:00"]
@@ -35,8 +36,8 @@ def test_report_rejected_while_moving_and_bad_input(client):
 
 def test_two_reports_then_fusion_drives_advice_and_map(client):
     c, store = client
-    for v in ("lt50", "lt200"):
-        r = c.post("/reports", headers=RIDER, json={**J3, "vis_class": v, "speed_kmh": 0})
+    for hdr, v in ((RIDER, "lt50"), (RIDER2, "lt200")):
+        r = c.post("/reports", headers=hdr, json={**J3, "vis_class": v, "speed_kmh": 0})
         assert r.status_code == 202 and r.json()["report_id"]
     assert c.post("/internal/fusion", headers=POLICE).status_code == 200
     adv = c.get("/rider/advice", headers=RIDER, params={**J3, "speed_kmh": 40}).json()
@@ -98,7 +99,7 @@ def test_infeasible_roster_returns_diagnosis_and_partial(client, monkeypatch):
     for o in store.officers.values():
         o["tier"] = "restricted"          # nobody may take a high-hazard post
     c.post("/reports", headers=RIDER, json={**J3, "vis_class": "lt50", "speed_kmh": 0})
-    c.post("/reports", headers=RIDER, json={**J3, "vis_class": "lt200", "speed_kmh": 0})
+    c.post("/reports", headers=RIDER2, json={**J3, "vis_class": "lt200", "speed_kmh": 0})
     c.post("/internal/fusion", headers=POLICE)
     r = c.post("/roster", headers=POLICE, json={"slots": SLOTS, "officer_ids": list(store.officers)}).json()
     assert r["feasible"] is False and r["assignments"] == []
@@ -227,21 +228,108 @@ def test_optimizations_preserve_contract_and_cache_headers(client):
     assert r["feasible"] is True and r["stability_pct"] is None and len(r["assignments"]) == len(store.junctions) * len(SLOTS)
 
 
-def test_junction_detail_card(client=None):
-    from fastapi.testclient import TestClient
-    from app import main
-    c = TestClient(main.app)
-    h = {"Authorization": "Bearer " + dev_token("police")}
-    jid = main.store.list_junctions()[0]["junction_id"]
-    main.store.put_station_obs(main.store.list_junctions()[0]["station_id"], vis_m=300, rh=90, pm25=100)
-    main.store.put_report(jid, "lt50"); main.store.put_report(jid, "lt50")
-    d = c.get(f"/junctions/{jid}/detail", headers=h).json()
-    assert d["id"] == jid and d["reports"]["total"] >= 2 and d["reports"]["by_class"]["lt50"] >= 2
-    assert len(d["forecast"]) == 7 and abs(d["parts"]["fog"] + d["parts"]["smog"] + d["parts"]["night"] - d["parts"]["total"]) < 1e-3
-    assert d["station"]["rh"] == 90 and "fog" in d["why"].lower() and "report" in d["why"]
-    assert "lat" not in str(d["reports"])                          # no locations in the card
-    assert c.get("/junctions/NOPE/detail", headers=h).status_code == 404
-    assert c.get(f"/junctions/{jid}/detail", headers={"Authorization": "Bearer " + dev_token("rider")}).status_code == 403
+def test_route_eta_with_osrm_mock_and_fog_delay(client, monkeypatch):
+    c, store = client
+    j1 = store.junctions["J1"]
+    j3 = store.junctions["J3"]
+
+    class FakeResp:
+        def raise_for_status(self): pass
+        def json(self):
+            return {"routes": [{"distance": 9000.0, "duration": 900.0,
+                                "geometry": {"coordinates": [[j1["lng"], j1["lat"]], [j3["lng"], j3["lat"]]]}}]}
+
+    class FakeClient:
+        def get(self, url, params): return FakeResp()
+        def close(self): pass
+
+    service._ROUTE_CACHE.clear()
+    monkeypatch.setattr(service.httpx, "Client", lambda timeout=3.0: FakeClient())
+    clear = c.get("/rider/advice", headers=RIDER,
+                  params={"lat": j1["lat"], "lng": j1["lng"], "speed_kmh": 30, "dest_junction_id": "J3"}).json()
+    assert clear["route_source"] == "osrm" and clear["distance_km"] == 9.0
+    assert clear["baseline_eta_min"] == 15.0 and clear["eta_minutes"] == 15.0 and clear["fog_delay_min"] == 0.0
+    assert len(clear["route_coords"]) >= 2
+
+    # Make J3 dense fog -> route should show fog delay AND max_speed_kmh even when under speed
+    other_rider = {"Authorization": "Bearer " + dev_token("rider", sub="other-rider")}   # one report per rider counts
+    c.post("/reports", headers=RIDER, json={"lat": j3["lat"], "lng": j3["lng"], "vis_class": "lt200", "speed_kmh": 0})
+    c.post("/reports", headers=other_rider, json={"lat": j3["lat"], "lng": j3["lng"], "vis_class": "lt200", "speed_kmh": 0})
+    c.post("/internal/fusion", headers=POLICE)
+    dense = c.get("/rider/advice", headers=RIDER,
+                  params={"lat": j1["lat"], "lng": j1["lng"], "speed_kmh": 30, "dest_junction_id": "J3"}).json()
+    assert dense["route_band"] == "dense" and dense["fog_delay_min"] > 0 and dense["eta_minutes"] > 15.0
+    under = c.get("/rider/advice", headers=RIDER, params={"lat": j3["lat"], "lng": j3["lng"], "speed_kmh": 0}).json()
+    assert under["safe_pace_kmh"] is None and under["max_speed_kmh"] == 40
+
+    # Make J3 very_dense -> route_hold True while still computing ETA and fog delay
+    c.post("/reports", headers=RIDER, json={"lat": j3["lat"], "lng": j3["lng"], "vis_class": "lt50", "speed_kmh": 0})
+    c.post("/internal/fusion", headers=POLICE)
+    hold = c.get("/rider/advice", headers=RIDER,
+                 params={"lat": j1["lat"], "lng": j1["lng"], "speed_kmh": 30, "dest_junction_id": "J3"}).json()
+    assert hold["route_hold"] is True and hold["hold"] is True
+    assert hold["eta_minutes"] > dense["eta_minutes"] and hold["fog_delay_min"] > dense["fog_delay_min"]
+    assert "ETA is uncertain" not in hold["eta_note"]
+
+    # Bad destination validation
+    assert c.get("/rider/advice", headers=RIDER, params={"lat": j1["lat"], "lng": j1["lng"], "dest_junction_id": "NOPE"}).status_code == 400
+    assert c.get("/rider/advice", headers=RIDER, params={"lat": j1["lat"], "lng": j1["lng"], "dest_lat": 13.0}).status_code == 400
+
+
+def test_route_eta_falls_back_when_osrm_unreachable(client, monkeypatch):
+    c, store = client
+    j1 = store.junctions["J1"]
+    j3 = store.junctions["J3"]
+    service._ROUTE_CACHE.clear()
+    monkeypatch.setattr(service.httpx, "Client", lambda timeout=3.0: (_ for _ in ()).throw(RuntimeError("offline")))
+    res = c.get("/rider/advice", headers=RIDER,
+                params={"lat": j1["lat"], "lng": j1["lng"], "dest_lat": j3["lat"], "dest_lng": j3["lng"],
+                        "dest_label": "Drop Spot"}).json()
+    assert res["route_source"] == "estimate" and res["distance_km"] > 0 and res["eta_minutes"] > 0
+    assert res["dest_label"] == "Drop Spot" and service._ROUTE_CACHE == {}
+
+
+def test_route_eta_with_address_geocoding_and_fallbacks(client, monkeypatch):
+    c, store = client
+    j1, j3 = store.junctions["J1"], store.junctions["J3"]
+    service._ROUTE_CACHE.clear()
+    service._GEO_CACHE.clear()
+
+    class FakeResp:
+        def __init__(self, data): self._data = data
+        def raise_for_status(self): pass
+        def json(self): return self._data
+
+    class FakeClient:
+        def get(self, url, params=None, headers=None):
+            if "nominatim" in url or (params and "q" in params):
+                if "UnknownNowhere" in params["q"]:
+                    return FakeResp([])
+                return FakeResp([{"lat": str(j3["lat"]), "lon": str(j3["lng"]),
+                                  "display_name": "Indiranagar, Bengaluru, Karnataka, India"}])
+            return FakeResp({"routes": [{"distance": 6000.0, "duration": 600.0,
+                                         "geometry": {"coordinates": [[j1["lng"], j1["lat"]], [j3["lng"], j3["lat"]]]}}]})
+        def close(self): pass
+
+    monkeypatch.setattr(service.httpx, "Client", lambda timeout=3.0: FakeClient())
+    ok = c.get("/rider/advice", headers=RIDER,
+               params={"lat": j1["lat"], "lng": j1["lng"], "dest_address": "Indiranagar, Bengaluru"}).json()
+    assert ok["dest_label"] == "Indiranagar, Bengaluru" and ok["eta_minutes"] == 10.0 and ok["distance_km"] == 6.0
+
+    # Unknown address -> 400
+    assert c.get("/rider/advice", headers=RIDER,
+                 params={"lat": j1["lat"], "lng": j1["lng"], "dest_address": "UnknownNowhere"}).status_code == 400
+
+    # Direct "lat, lng" string and offline junction-name fallback
+    service._ROUTE_CACHE.clear()
+    service._GEO_CACHE.clear()
+    monkeypatch.setattr(service.httpx, "Client", lambda timeout=3.0: (_ for _ in ()).throw(RuntimeError("offline")))
+    coords = c.get("/rider/advice", headers=RIDER,
+                   params={"lat": j1["lat"], "lng": j1["lng"], "dest_address": f"{j3['lat']}, {j3['lng']}"}).json()
+    assert coords["dest_lat"] == j3["lat"] and coords["eta_minutes"] > 0
+    jmatch = c.get("/rider/advice", headers=RIDER,
+                   params={"lat": j1["lat"], "lng": j1["lng"], "dest_address": "Hebbal"}).json()
+    assert jmatch["dest_label"] == j3["name"] and jmatch["eta_minutes"] > 0
 
 
 def test_rider_junction_card_has_no_officers_or_station():
@@ -364,3 +452,26 @@ def test_rider_readings_real_and_simulated(client):
     assert a["simulated"] and a["fog_pct"] != b["fog_pct"] and a["pm25"] != b["pm25"]       # moves over time
     assert readings.reading_for(store, j["lat"], j["lng"], now=1000.0, simulate=True) == a     # but repeatable
     assert c.get("/rider/readings", headers=POLICE, params={"lat": 13, "lng": 77}).status_code == 403
+
+
+def test_add_officer_endpoint(client):
+    c, store = client
+    body = {"name": "Officer New", "age": 30, "tier": "standard", "skill": 0.85, "exposure_today": 0.0}
+    assert c.post("/officers", headers=RIDER, json=body).status_code == 403
+    r = c.post("/officers", headers=POLICE, json=body)
+    assert r.status_code == 201
+    o = r.json()
+    assert o["name"] == "Officer New" and "age" not in o and o["id"] in store.officers
+    assert c.post("/officers", headers=POLICE, json={**body, "id": o["id"]}).status_code == 400
+    assert any(x["id"] == o["id"] for x in c.get("/officers", headers=POLICE).json())
+
+
+def test_same_rider_repeat_reports_do_not_inflate_count(client):
+    c, store = client
+    for v in ("lt50", "lt200", "lt50"):
+        assert c.post("/reports", headers=RIDER, json={**J3, "vis_class": v, "speed_kmh": 0}).status_code == 202
+    assert c.post("/internal/fusion", headers=POLICE).status_code == 200
+    j3 = next(j for j in c.get("/junctions", headers=POLICE).json() if j["id"] == "J3")
+    assert j3["reports"] == 1 and j3["band"] == "none"
+    assert len(c.get("/rider/reports", headers=RIDER).json()) == 1
+    assert "r1" not in str(store.reports)

@@ -8,7 +8,7 @@ const TIERS = ["standard", "sensitive", "restricted"];
 const bandColor = (h) => (h >= 0.8 ? "#dc2626" : h >= 0.6 ? "#ea580c" : h >= 0.4 ? "#d97706" : h >= 0.2 ? "#65a30d" : "#16a34a");
 const slotList = (start, n) => Array.from({ length: n }, (_, i) => `${String((start + i) % 24).padStart(2, "0")}:00`);
 
-export default function RosterPanel({ junctions: bengaluru }) {
+export default function RosterPanel({ junctions: bengaluru, active = true }) {
   const [officers, setOfficers] = useState([]);
   const [picked, setPicked] = useState(new Set());
   const [start, setStart] = useState(22);
@@ -22,19 +22,34 @@ export default function RosterPanel({ junctions: bengaluru }) {
   const [prev, setPrev] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [showAdd, setShowAdd] = useState(false);
+  const [newO, setNewO] = useState({ name: "", tier: "standard", skill: 0.75, age: 35, exposure_today: 0 });
   const seq = useRef(0);
+  const hadRoster = useRef(false);
   const [city, setCity] = useState("bengaluru");      // "bengaluru" = the live data; any other city is simulated
   const [cities, setCities] = useState([]);
   const [cityJ, setCityJ] = useState([]);
   const junctions = city === "bengaluru" ? bengaluru : cityJ;
 
-  useEffect(() => { api.zonesCities().then((c) => setCities(c.filter((x) => x.id !== "bengaluru").sort((a, b) => a.name.localeCompare(b.name)))).catch(() => {}); }, []);
+  useEffect(() => { api.zonesCities?.().then((c) => setCities(c.filter((x) => x.id !== "bengaluru").sort((a, b) => a.name.localeCompare(b.name)))).catch(() => {}); }, []);
   useEffect(() => {
-    if (city === "bengaluru") return;
+    if (city === "bengaluru") {
+      if (hadRoster.current && picked.size) generate(false, "bengaluru");
+      return;
+    }
     let on = true;
-    api.zonesCityJunctions(city, start).then((j) => on && setCityJ(j)).catch((e) => on && setErr(e.message));
+    if (hadRoster.current) setBusy(true);
+    api.zonesCityJunctions(city, start).then((j) => {
+      if (!on) return;
+      setCityJ(j);
+      if (hadRoster.current && picked.size) generate(false, city);
+    }).catch((e) => {
+      if (!on) return;
+      setErr(e.message);
+      setBusy(false);
+    });
     return () => { on = false; };
-  }, [city, start]);
+  }, [city, start]); // eslint-disable-line
   function pickCity(id) { setCity(id); setRes(null); setPrev(null); setErr(""); if (id === "bengaluru") setCityJ([]); }
 
   useEffect(() => { api.officers().then((o) => { setOfficers(o); setPicked(new Set(o.map((x) => x.id))); }).catch((e) => setErr(e.message)); }, []);
@@ -42,17 +57,33 @@ export default function RosterPanel({ junctions: bengaluru }) {
   const jName = useMemo(() => Object.fromEntries(junctions.map((j) => [j.id, j.name])), [junctions]);
   const slots = slotList(start, count);
 
-  async function generate(keepPrev) {
+  async function generate(keepPrev, targetCity = city, officerIds = null) {
+    hadRoster.current = true;
     const mine = ++seq.current;
     setBusy(true); setErr("");
     try {
       const overrides = Object.fromEntries(Object.entries(tiers).filter(([id, t]) => t !== officers.find((o) => o.id === id)?.tier));
-      const r = await api.roster({ slots, officer_ids: [...picked], weights, tier_overrides: overrides, ...(city !== "bengaluru" ? { city } : {}), ...(Object.keys(ow).length ? { officer_weights: ow } : {}) });
+      const r = await api.roster({ slots, officer_ids: officerIds || [...picked], weights, tier_overrides: overrides, ...(targetCity !== "bengaluru" ? { city: targetCity } : {}), ...(Object.keys(ow).length ? { officer_weights: ow } : {}) });
       if (mine !== seq.current) return;                 // a newer request superseded this one
       if (keepPrev && res?.feasible) setPrev(res.assignments); else setPrev(null);
       setRes(r);
     } catch (e) { if (mine === seq.current) setErr(e.message); }
     finally { if (mine === seq.current) setBusy(false); }
+  }
+
+  async function addNewOfficer(e) {
+    e.preventDefault();
+    if (!newO.name.trim()) return;
+    setErr("");
+    try {
+      const created = await api.addOfficer({ ...newO, name: newO.name.trim() });
+      setOfficers((l) => [...l, created]);
+      const nextPicked = new Set([...picked, created.id]);
+      setPicked(nextPicked);
+      setNewO({ name: "", tier: "standard", skill: 0.75, age: 35, exposure_today: 0 });
+      setShowAdd(false);
+      if (hadRoster.current) generate(true, city, [...nextPicked]);
+    } catch (x) { setErr(x.message); }
   }
 
   // What-if: re-run shortly after a weight or tier change, once a roster exists.
@@ -79,6 +110,19 @@ export default function RosterPanel({ junctions: bengaluru }) {
   const toggle = (id) => setPicked((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const same = sameShare(prev, res?.assignments);
   const sortedJ = [...junctions].sort((a, b) => b.hazard - a.hazard);
+  const usedIds = useMemo(() => {
+    const list = res?.feasible ? res.assignments : res?.partial_assignments;
+    return new Set((list || []).map((a) => a.officer_id).filter(Boolean));
+  }, [res]);
+  const unused = useMemo(() => officers.filter((o) => picked.has(o.id) && !usedIds.has(o.id)), [officers, picked, usedIds]);
+  const blockedUnused = useMemo(() => {
+    const minH = sortedJ.length ? sortedJ[sortedJ.length - 1].hazard : 0;
+    const maxH = sortedJ.length ? sortedJ[0].hazard : 0;
+    return unused.filter((o) => {
+      const t = tiers[o.id] || o.tier;
+      return (t === "restricted" && minH > 0.35) || (t === "sensitive" && minH > 0.65) || (o.skill < 0.5 && maxH >= 0.6);
+    }).length;
+  }, [unused, sortedJ, tiers]);
   const cell = (slot, jid) => res.assignments.find((a) => a.slot === slot && a.junction_id === jid);
 
   return (
@@ -93,7 +137,7 @@ export default function RosterPanel({ junctions: bengaluru }) {
             </optgroup>}
           </select>
         </label>
-        {city !== "bengaluru" && <p className="hint">Simulated fog for this city. Same officers; posts are its {junctions.length || "top"} busiest junctions.</p>}
+        {city !== "bengaluru" && <p className="hint">{junctions[0]?.provenance === "live" ? "Live weather (Open-Meteo)" : "Simulated fog"} for this city. Same officers; posts are its {junctions.length || "top"} busiest junctions.</p>}
         <h3>Shift</h3>
         <div className="inline">
           <label>Start hour<input type="number" min="0" max="23" value={start} onChange={(e) => setStart(Math.max(0, Math.min(23, +e.target.value)))} /></label>
@@ -106,7 +150,31 @@ export default function RosterPanel({ junctions: bengaluru }) {
           </label>
         ))}
         <p className="hint">Weights are policy choices, not science. Hard rules always apply.</p>
-        <h3>Officers ({picked.size}/{officers.length})</h3>
+        <div className="offhead">
+          <h3>Officers ({picked.size}/{officers.length})</h3>
+          <button type="button" className="linkbtn" onClick={() => setShowAdd((v) => !v)}>{showAdd ? "Close" : "+ Add officer"}</button>
+        </div>
+        {showAdd && (
+          <form onSubmit={addNewOfficer} className="addoff">
+            <label>Name<input type="text" required placeholder="e.g. Officer 81" value={newO.name} onChange={(e) => setNewO({ ...newO, name: e.target.value })} /></label>
+            <div className="inline">
+              <label>Tier
+                <select value={newO.tier} onChange={(e) => setNewO({ ...newO, tier: e.target.value })}>
+                  {TIERS.map((t) => <option key={t}>{t}</option>)}
+                </select>
+              </label>
+              <label>Skill (0–1)<input type="number" min="0" max="1" step="0.05" value={newO.skill} onChange={(e) => setNewO({ ...newO, skill: +e.target.value })} /></label>
+            </div>
+            <div className="inline">
+              <label>Age<input type="number" min="18" max="75" value={newO.age} onChange={(e) => setNewO({ ...newO, age: +e.target.value })} /></label>
+              <label>Exposure today<input type="number" min="0" max="24" step="0.1" value={newO.exposure_today} onChange={(e) => setNewO({ ...newO, exposure_today: +e.target.value })} /></label>
+            </div>
+            <div className="inline">
+              <button type="submit" className="primary">Save officer</button>
+              <button type="button" onClick={() => setShowAdd(false)}>Cancel</button>
+            </div>
+          </form>
+        )}
         <div className="inline">
           <button type="button" onClick={() => setPicked(new Set(officers.map((o) => o.id)))}>Select all</button>
           <button type="button" onClick={() => setPicked(new Set())}>Select none</button>
@@ -142,7 +210,8 @@ export default function RosterPanel({ junctions: bengaluru }) {
 
       <div className="result">
         {err && <div className="error" role="alert">{err}</div>}
-        {!res && <p className="hint">Generate a roster to compare it with round-robin.</p>}
+        {!res && !busy && <p className="hint">Generate a roster to compare it with round-robin.</p>}
+        {!res && busy && <p className="hint">Generating roster…</p>}
         {res && !res.feasible && (<>
           <div className="error" role="alert"><strong>Roster is infeasible.</strong> Unmet rule: {res.unmet_rule}. A human needs to decide how to resolve this. Your options are below; the number of officers is unchanged.</div>
           <Diagnosis d={res.diagnosis} oName={oName} jName={jName} />
@@ -150,7 +219,7 @@ export default function RosterPanel({ junctions: bengaluru }) {
             <section className="partial">
               <h3>Partial roster: gaps are marked UNSTAFFED</h3>
               <p className="hint">{res.unstaffed.length} post{res.unstaffed.length === 1 ? "" : "s"} could not be covered under the hard rules. Everything else is assigned. A human must fill the gaps.</p>
-              <RosterMap key={city} focusOfficer={picked.size === 1 ? [...picked][0] : null} junctions={junctions} assignments={res.partial_assignments} slots={slots} officerNames={oName} />
+              <RosterMap key={city} active={active} focusOfficer={picked.size === 1 ? [...picked][0] : null} junctions={junctions} assignments={res.partial_assignments} slots={slots} officerNames={oName} />
               <RosterTable assignments={res.partial_assignments} slots={slots} junctions={sortedJ} oName={oName} />
               <button onClick={() => download("fogpace-roster-partial.csv", rosterToCsv(res.partial_assignments, jName, oName))}>Export partial CSV</button>
             </section>
@@ -166,8 +235,12 @@ export default function RosterPanel({ junctions: bengaluru }) {
             <div className="stat"><span>Stability (±20% weights)</span><b>{res.stability_pct}%</b><small>assignments unchanged</small></div>
             {same != null && <div className="stat"><span>Same as before your change</span><b>{same}%</b><small>what-if result</small></div>}
           </div>
-          <RosterMap key={city} focusOfficer={picked.size === 1 ? [...picked][0] : null} junctions={junctions} assignments={res.assignments} slots={slots} officerNames={oName} />
+          <RosterMap key={city} active={active} focusOfficer={picked.size === 1 ? [...picked][0] : null} junctions={junctions} assignments={res.assignments} slots={slots} officerNames={oName} />
           <RosterTable assignments={res.assignments} slots={slots} junctions={sortedJ} oName={oName} />
+          <p className="hint" role="status">
+            Scheduled <b>{usedIds.size}</b> of <b>{picked.size}</b> selected officers across {junctions.length} posts
+            {unused.length > 0 && ` (${unused.length} in reserve: ${blockedUnused ? `${blockedUnused} restricted/low-skill for foggy posts, ` : ""}${unused.length - blockedUnused} rested with higher prior exposure / surplus capacity)`}.
+          </p>
           <button onClick={() => download("fogpace-roster.csv", rosterToCsv(res.assignments, jName, oName))}>Export CSV</button>
           <p className="hint">Advisory only. Hazard values: {junctions[0]?.provenance === "simulated" ? "simulated" : "from the live fusion map"}.</p>
         </>)}

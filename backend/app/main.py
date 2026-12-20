@@ -1,3 +1,5 @@
+import hashlib
+import os
 import time
 import uuid
 from typing import Literal, Optional
@@ -48,6 +50,15 @@ SPEED_STOPPED_KMH = 5.0
 def coarse(x, step=0.005):
     """Round a coordinate to a ~500 m grid so a stored report cannot pinpoint a rider."""
     return round(round(x / step) * step, 3)
+
+
+def _reporter_hash(claims, junction_id):
+    """Opaque daily per-junction hash so one rider's repeat taps overwrite instead of inflating count."""
+    sub = claims.get("sub")
+    if not sub:
+        return None
+    salt = os.getenv("FOGPACE_REPORT_SALT") or time.strftime("%Y%m%d", time.gmtime())
+    return hashlib.sha256(f"{salt}:{sub}:{junction_id}".encode()).hexdigest()[:16]
 
 
 # Errors follow the contract: {error, message} with 400, 401 or 403.
@@ -108,6 +119,15 @@ class OfficerWeightsIn(BaseModel):
     weights: Optional[dict[str, float]] = None      # null clears the officer's own weights
 
 
+class OfficerIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    age: int = Field(default=35, ge=18, le=75)
+    tier: Literal["standard", "sensitive", "restricted"] = "standard"
+    skill: float = Field(default=0.75, ge=0.0, le=1.0)
+    exposure_today: float = Field(default=0.0, ge=0.0, le=24.0)
+    id: Optional[str] = Field(default=None, min_length=1, max_length=24, pattern=r"^[A-Za-z0-9_-]+$")
+
+
 class DecisionIn(BaseModel):
     action: Literal["approve", "dismiss"]
 
@@ -128,8 +148,9 @@ def post_report(r: ReportIn, claims=Depends(require("rider"))):
         raise HTTPException(400, "Reports are accepted only when stopped")
     j = service.nearest_junction(store, r.lat, r.lng)
     vis = "clear" if r.hazard in ROAD_HAZARDS else r.vis_class     # road hazards say nothing about visibility
+    rhash = _reporter_hash(claims, j["junction_id"])
     rid, exp = store.put_report(j["junction_id"], vis, lat=coarse(r.lat), lng=coarse(r.lng), hazard=r.hazard,
-                                owner_sub=claims.get("sub", ""))
+                                owner_sub=claims.get("sub", ""), reporter_hash=rhash)
     return {"report_id": rid, "expires_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(exp))}
 
 
@@ -146,19 +167,54 @@ def vote_report(report_id: str, v: VoteIn, claims=Depends(require("rider"))):
 
 @app.get("/rider/advice")
 def rider_advice(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le=180),
-                 speed_kmh: float = Query(0, ge=0), _=Depends(require("rider"))):
+                 speed_kmh: float = Query(0, ge=0),
+                 dest_address: Optional[str] = Query(None, min_length=2, max_length=200),
+                 dest_lat: Optional[float] = Query(None, ge=-90, le=90),
+                 dest_lng: Optional[float] = Query(None, ge=-180, le=180),
+                 dest_label: Optional[str] = Query(None, max_length=200),
+                 dest_junction_id: Optional[str] = Query(None),
+                 _=Depends(require("rider"))):
     j = service.nearest_junction(store, lat, lng)
     st = service.state_for(store, j)
     pace = safe_pace(band_to_vis_m(st["band"]))
     kmh = nudge(pace["max_kmh"], speed_kmh)
     if pace["hold"]:
-        note = "Very dense fog: hold if you can do so safely. ETA is uncertain."
+        note = "Very dense fog ahead: hold if you can do so safely. Enter a drop-off address for route ETA."
     elif st["band"] == "none":
         note = "No fog reported near you."
     else:
-        note = f"{st['band'].replace('_', ' ').title()} {st['label'].replace('_', '/')} ahead; ETA includes a fog slowdown."
-    return {"junction_id": j["junction_id"], "band": st["band"], "label": st["label"],
-            "safe_pace_kmh": kmh, "hold": pace["hold"], "eta_note": note, "provenance": st["provenance"]}
+        note = f"{st['band'].replace('_', ' ').title()} {st['label'].replace('_', '/')} ahead; enter a drop-off address for route ETA."
+    out = {"junction_id": j["junction_id"], "band": st["band"], "label": st["label"],
+           "safe_pace_kmh": kmh, "max_speed_kmh": pace["max_kmh"], "hold": pace["hold"],
+           "eta_note": note, "provenance": st["provenance"]}
+    if dest_address is not None:
+        geo = service.geocode_address(store, dest_address, near_lat=lat, near_lng=lng)
+        if not geo:
+            raise HTTPException(400, "Destination address not found")
+        dest_lat, dest_lng, dest_label = geo["lat"], geo["lng"], geo["label"]
+    elif dest_junction_id is not None:
+        dj = next((x for x in service.cached_junctions(store) if x["junction_id"] == dest_junction_id), None)
+        if not dj:
+            raise HTTPException(400, "Unknown destination junction")
+        dest_lat, dest_lng, dest_label = dj["lat"], dj["lng"], dj["name"]
+    elif (dest_lat is None) != (dest_lng is None):
+        raise HTTPException(400, "Provide both dest_lat and dest_lng")
+    if dest_lat is not None and dest_lng is not None:
+        eta = service.route_eta(store, lat, lng, dest_lat, dest_lng)
+        if eta["route_hold"]:
+            out["hold"] = True
+            out["safe_pace_kmh"] = None
+            out["eta_note"] = (f"Very dense fog on route ({eta['hold_junction']}): hold if unsafe. "
+                               f"Est. ETA {eta['eta_minutes']} min ({eta['distance_km']} km, +{eta['fog_delay_min']} min fog delay).")
+        elif eta["fog_delay_min"] > 0:
+            out["eta_note"] = (f"ETA {eta['eta_minutes']} min ({eta['distance_km']} km, "
+                               f"+{eta['fog_delay_min']} min fog delay in {eta['route_band'].replace('_', ' ')} fog).")
+        else:
+            out["eta_note"] = f"ETA {eta['eta_minutes']} min ({eta['distance_km']} km); route is clear (+0 min fog delay)."
+        out.update({"dest_label": dest_label, "dest_lat": dest_lat, "dest_lng": dest_lng,
+                    **{k: eta[k] for k in ("distance_km", "baseline_eta_min", "eta_minutes",
+                                           "fog_delay_min", "route_source", "route_band", "route_hold", "route_coords")}})
+    return out
 
 
 class PhotoIn(BaseModel):
@@ -259,7 +315,7 @@ def post_roster(body: RosterIn, _=Depends(require("police"))):
     try:
         if body.city and body.city != "bengaluru":
             try:
-                scores = zones.city_scores(body.city, [service.slot_hour(s) for s in body.slots])
+                scores = zones_api.city_scores(body.city, [service.slot_hour(s) for s in body.slots])
             except KeyError:
                 raise HTTPException(400, f"Unknown city: {body.city}")
         else:
@@ -298,6 +354,22 @@ def officers(_=Depends(require("police"))):
             for o in store.list_officers()]
 
 
+@app.post("/officers", status_code=201)
+def add_officer(body: OfficerIn, _=Depends(require("police"))):
+    existing = {o["id"] for o in store.list_officers()}
+    oid = body.id
+    if oid is None:
+        n = len(existing) + 1
+        while f"O{n}" in existing:
+            n += 1
+        oid = f"O{n}"
+    elif oid in existing:
+        raise HTTPException(400, f"Officer id already exists: {oid}")
+    o = store.put_officer({"id": oid, "name": body.name.strip(), "age": body.age, "tier": body.tier,
+                           "skill": round(body.skill, 2), "exposure_today": round(body.exposure_today, 2)})
+    return {**{k: o[k] for k in ("id", "name", "tier", "skill", "exposure_today")}, "weights": o.get("weights")}
+
+
 @app.put("/officers/{officer_id}/weights")
 def set_officer_weights(officer_id: str, body: OfficerWeightsIn, _=Depends(require("police"))):
     """Save an officer's own fitness weights (their role changed). null clears them."""
@@ -315,3 +387,11 @@ def set_officer_weights(officer_id: str, body: OfficerWeightsIn, _=Depends(requi
 def fusion(_=Depends(require("police"))):
     service.run_fusion(store)
     return {"junctions": len(store.junction_state)}
+
+
+@app.post("/internal/stations")  # Local/manual trigger for live Open-Meteo station fetch + fusion
+def refresh_stations(_=Depends(require("police"))):
+    from . import station_fetcher
+    written = station_fetcher.run(store)
+    service.run_fusion(store)
+    return {"written": written, "junctions": len(store.junction_state)}

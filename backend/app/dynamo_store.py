@@ -48,13 +48,15 @@ class DynamoStore:
         return [from_ddb(i) for i in items]
 
     # reports (DynamoDB TTL on expires_at; reads still filter, TTL deletes lazily)
-    def put_report(self, junction_id, vis_class, now=None, lat=None, lng=None, hazard="fog", owner_sub=None):
+    def put_report(self, junction_id, vis_class, now=None, lat=None, lng=None, hazard="fog", owner_sub=None, reporter_hash=None):
         now = now or time.time()
         rid = "rep_" + uuid.uuid4().hex[:10]
         item = {"junction_id": junction_id, "ts": now, "report_id": rid, "vis_class": vis_class,
                 "hazard": hazard, "confirms": 0, "disputes": 0, "expires_at": int(now + REPORT_TTL_S)}
         if lat is not None:
             item.update(lat=lat, lng=lng)       # already coarsened by the caller
+        if reporter_hash:
+            item["reporter_hash"] = reporter_hash
         item = to_ddb(item)
         if owner_sub is not None:
             item["voters"] = {voter_key(owner_sub, rid)}            # string set: the reporter cannot vote on their own report
@@ -83,13 +85,25 @@ class DynamoStore:
         a = from_ddb(resp["Attributes"])
         return {"confirms": a.get("confirms", 0), "disputes": a.get("disputes", 0)}
 
+    @staticmethod
+    def _dedup_reports(items):
+        """One report per rider, junction and hazard type: the newest wins."""
+        out, seen = [], {}
+        for i in sorted(items, key=lambda x: float(x["ts"])):
+            rh = i.get("reporter_hash")
+            if not rh:
+                out.append(i)
+            else:
+                seen[(i["junction_id"], rh, i.get("hazard", "fog"))] = i
+        return out + list(seen.values())
+
     def live_reports(self, junction_id, now=None):
         from boto3.dynamodb.conditions import Key
         now = now or time.time()
         resp = self.t_reports.query(KeyConditionExpression=Key("junction_id").eq(junction_id)
                                     & Key("ts").gt(Decimal(str(now - REPORT_TTL_S))))
         out = []
-        for i in resp["Items"]:
+        for i in self._dedup_reports(resp["Items"]):
             if i.get("hazard", "fog") in ROAD_HAZARDS:
                 continue
             w = vote_weight(int(i.get("confirms", 0)), int(i.get("disputes", 0)))
@@ -101,7 +115,7 @@ class DynamoStore:
         now = now or time.time()
         fe = Attr("expires_at").gt(Decimal(str(now))) & Attr("lat").exists()
         out = []
-        for i in self._scan(self.t_reports, FilterExpression=fe):
+        for i in self._dedup_reports(self._scan(self.t_reports, FilterExpression=fe)):
             c, d = int(i.get("confirms", 0)), int(i.get("disputes", 0))
             if i["expires_at"] > now and "lat" in i and vote_weight(c, d) > 0:
                 out.append({"id": i["report_id"], "lat": i["lat"], "lng": i["lng"], "vis_class": i["vis_class"],
@@ -144,6 +158,10 @@ class DynamoStore:
 
     def list_officers(self):
         return self._scan(self.t_officers)
+
+    def put_officer(self, officer):
+        self.t_officers.put_item(Item=to_ddb(officer))
+        return dict(officer)
 
     def set_officer_weights(self, oid, weights):
         if weights is None:

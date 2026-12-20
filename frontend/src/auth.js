@@ -15,7 +15,8 @@ export function decodeClaims(token) {
 }
 
 export function devLogin(role) {
-  const token = `${b64({ alg: "none" })}.${b64({ sub: "dev", "cognito:groups": [role] })}.`;
+  const sub = `dev-${Math.random().toString(16).slice(2, 10)}`;
+  const token = `${b64({ alg: "none" })}.${b64({ sub, "cognito:groups": [role] })}.`;
   return save({ token, role });
 }
 
@@ -33,6 +34,23 @@ export async function cognitoLogin(email, password) {
   const role = groups.includes("police") ? "police" : groups.includes("rider") ? "rider" : null;
   if (!role) throw new Error("This account is not in the rider or police group");
   return save({ token, role });
+}
+
+export async function cognitoSignUp({ name, email, password }) {
+  if (!cognitoEnabled) throw new Error("Backend authentication is not configured.");
+  const r = await fetch(`https://cognito-idp.${region}.amazonaws.com/`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-amz-json-1.1", "X-Amz-Target": "AWSCognitoIdentityProviderService.SignUp" },
+    body: JSON.stringify({
+      ClientId: clientId,
+      Username: email,
+      Password: password,
+      UserAttributes: [{ Name: "name", Value: name }, { Name: "email", Value: email }],
+    }),
+  });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.message || "Sign up failed");
+  return data;
 }
 
 function save(s) { localStorage.setItem(KEY, JSON.stringify(s)); return s; }

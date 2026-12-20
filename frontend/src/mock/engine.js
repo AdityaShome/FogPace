@@ -25,7 +25,9 @@ const simRiders = (t) => Array.from({ length: 40 }, (_, i) => {
     speed_kmh: +v.toFixed(1), age_s: 0, moving: v >= 1, simulated: true };
 });
 const alerts = [{ id: "al_demo1", junction_id: "J3", band: "very_dense", swap: { out: "O1", in: "O6" }, status: "pending" }];
-const reports = [];
+const SEED = [["rep_s1", 13.034, 77.594, "lt50", "fog", 120], ["rep_s2", 13.039, 77.601, "lt200", "smog", 300],
+  ["rep_s3", 12.985, 77.61, "lt200", "fog", 600], ["rep_s4", 12.93, 77.62, "lt200", "rain", 60], ["rep_s5", 13.03, 77.59, "clear", "slippery", 200]];
+const reports = SEED.map(([id, lat, lng, vis_class, hazard, age]) => ({ id, lat, lng, vis_class, hazard, confirms: id === "rep_s1" ? 2 : 0, disputes: 0, ts: Date.now() - age * 1e3 }));
 const saved = {};
 
 const hazardOf = (band) => ({ none: 0.1, shallow: 0.3, moderate: 0.5, dense: 0.75, very_dense: 0.95 })[band];
@@ -52,11 +54,37 @@ function detailOf(id, police) {
     posted: ["00:00", "01:00", "02:00"].map((slot, i) => ({ slot, officer_id: officers[i]?.id ?? null, name: officers[i]?.name ?? null, fitness: 0.7 - i * 0.05 })) };
 }
 
+// Mock live reading: the nearest junction's fog level with a slow, repeatable wiggle.
+function mockReading({ lat, lng }) {
+  const j = junctions.reduce((a, b) => (Math.hypot(a.lat - lat, a.lng - lng) < Math.hypot(b.lat - lat, b.lng - lng) ? a : b));
+  const now = Date.now() / 1000, ph = [...j.junction_id].reduce((h, c) => h + c.charCodeAt(0), 0) * 0.37;
+  const w = (k) => Math.sin(now / 47 + ph + k) * 0.65 + Math.sin(now / 11 + ph * 2 + k) * 0.25 + Math.sin(now / 3.1 + k) * 0.1;
+  const band = state[j.junction_id].band, base = { none: 8, shallow: 28, moderate: 50, dense: 70, very_dense: 88 }[band];
+  const pm25 = Math.max(5, (55 + ([...j.junction_id].reduce((h, c) => h * 31 + c.charCodeAt(0), 7) % 70)) * (1 + 0.14 * w(2)));
+  const aqi = Math.round(pm25 <= 30 ? pm25 * 50 / 30 : pm25 <= 60 ? 51 + (pm25 - 30) * 49 / 30 : pm25 <= 90 ? 101 + (pm25 - 60) * 99 / 30 : pm25 <= 120 ? 201 + (pm25 - 90) * 99 / 30 : 301 + Math.min(pm25 - 120, 130) * 99 / 130);
+  return { ts: Math.round(now * 10) / 10, junction_id: j.junction_id, junction: j.name, band, fog_pct: +Math.max(0, Math.min(100, base + 9 * w(1))).toFixed(1),
+    visibility_m: Math.round(Math.max(20, 800 * (1 - 0.25 * w(1)))), pm25: +pm25.toFixed(1), aqi,
+    aqi_label: aqi <= 50 ? "Good" : aqi <= 100 ? "Satisfactory" : aqi <= 200 ? "Moderate" : aqi <= 300 ? "Poor" : aqi <= 400 ? "Very poor" : "Severe",
+    humidity: 90, provenance: "simulated", simulated: true };
+}
+
 export const mock = {
-  async postReport({ lat, lng, vis_class, speed_kmh }) {
+  async readings(q) { return delay(mockReading(q)); },
+  async photoCheck() { throw new Error("The AWS photo check needs the backend (set VITE_API_URL)."); },
+  async postReport({ lat, lng, vis_class, speed_kmh, hazard }) {
     if (speed_kmh > 5) throw Object.assign(new Error("Reports are accepted only when stopped"), { status: 400 });
-    reports.push({ lat, lng, vis_class });
-    return delay({ report_id: "rep_" + Math.random().toString(16).slice(2, 8), expires_at: new Date(Date.now() + 15 * 60e3).toISOString() });
+    const id = "rep_" + Math.random().toString(16).slice(2, 8);
+    const road = hazard === "slippery" || hazard === "waterlogging";
+    reports.push({ id, lat, lng, vis_class: road ? "clear" : vis_class, hazard: hazard || "fog", confirms: 0, disputes: 0, ts: Date.now(), mine: true });
+    return delay({ report_id: id, expires_at: new Date(Date.now() + 15 * 60e3).toISOString() });
+  },
+  async voteReport(id, vote) {
+    const r = reports.find((x) => x.id === id);
+    if (!r) throw Object.assign(new Error("Report not found or expired"), { status: 404 });
+    if (r.mine || r.voted) throw Object.assign(new Error("You already voted on this report"), { status: 400 });
+    r.voted = true;
+    r[vote === "confirm" ? "confirms" : "disputes"] += 1;
+    return delay({ report_id: id, confirms: r.confirms, disputes: r.disputes });
   },
   async advice({ lat, lng, speed_kmh }) {
     const j = junctions.reduce((a, b) => (Math.hypot(a.lat - lat, a.lng - lng) < Math.hypot(b.lat - lat, b.lng - lng) ? a : b));
@@ -74,10 +102,9 @@ export const mock = {
   async liveRiders() { return delay({ riders: simRiders(Date.now() / 1000) }); },
   async liveRidersPolice() { return delay({ riders: simRiders(Date.now() / 1000) }); },
   async reports() {
-    return delay([
-      { lat: 13.034, lng: 77.594, vis_class: "lt50", age_s: 120 }, { lat: 13.039, lng: 77.601, vis_class: "lt200", age_s: 300 },
-      { lat: 12.985, lng: 77.61, vis_class: "lt200", age_s: 600 }, { lat: 12.93, lng: 77.62, vis_class: "lt200", age_s: 60 },
-    ]);
+    const now = Date.now();
+    return delay(reports.filter((r) => now - r.ts < 15 * 60e3 && r.disputes - r.confirms < 2)
+      .map(({ id, lat, lng, vis_class, hazard, confirms, disputes, ts }) => ({ id, lat, lng, vis_class, hazard, confirms, disputes, age_s: (now - ts) / 1000 })));
   },
   async nearby() {
     return delay(junctions.map((j) => ({ id: j.junction_id, name: j.name, lat: j.lat, lng: j.lng,

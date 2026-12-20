@@ -20,9 +20,12 @@ const qs = (o) => new URLSearchParams(o).toString();
 
 const real = {
   postReport: (b) => call("POST", "/reports", b),
+  voteReport: (id, vote) => call("POST", `/reports/${encodeURIComponent(id)}/vote`, { vote }),
   advice: (q) => call("GET", `/rider/advice?${qs(q)}`),
   nearby: () => call("GET", "/rider/junctions"),
   reports: () => call("GET", "/rider/reports"),
+  readings: ({ lat, lng }) => call("GET", `/rider/readings?${qs({ lat, lng })}`),
+  photoCheck: (image_base64) => call("POST", "/rider/photo-check", { image_base64 }),
   junctions: () => call("GET", "/junctions"),
   junctionDetail: (id) => call("GET", `/junctions/${encodeURIComponent(id)}/detail`),
   riderJunctionDetail: (id) => call("GET", `/rider/junctions/${encodeURIComponent(id)}/detail`),

@@ -8,6 +8,8 @@ import time
 import uuid
 from decimal import Decimal
 
+from .store import ROAD_HAZARDS, vote_weight, voter_key
+
 REPORT_TTL_S = 15 * 60
 LIVE_TTL_S = 120
 
@@ -46,29 +48,65 @@ class DynamoStore:
         return [from_ddb(i) for i in items]
 
     # reports (DynamoDB TTL on expires_at; reads still filter, TTL deletes lazily)
-    def put_report(self, junction_id, vis_class, now=None, lat=None, lng=None):
+    def put_report(self, junction_id, vis_class, now=None, lat=None, lng=None, hazard="fog", owner_sub=None):
         now = now or time.time()
         rid = "rep_" + uuid.uuid4().hex[:10]
         item = {"junction_id": junction_id, "ts": now, "report_id": rid, "vis_class": vis_class,
-                "expires_at": int(now + REPORT_TTL_S)}
+                "hazard": hazard, "confirms": 0, "disputes": 0, "expires_at": int(now + REPORT_TTL_S)}
         if lat is not None:
             item.update(lat=lat, lng=lng)       # already coarsened by the caller
-        self.t_reports.put_item(Item=to_ddb(item))
+        item = to_ddb(item)
+        if owner_sub is not None:
+            item["voters"] = {voter_key(owner_sub, rid)}            # string set: the reporter cannot vote on their own report
+        self.t_reports.put_item(Item=item)
         return rid, now + REPORT_TTL_S
+
+    def vote_report(self, report_id, voter, vote, now=None):
+        from boto3.dynamodb.conditions import Attr
+        now = now or time.time()
+        found = [i for i in self._scan(self.t_reports, FilterExpression=Attr("report_id").eq(report_id))
+                 if i["report_id"] == report_id]
+        if not found or found[0]["expires_at"] <= now:
+            return None
+        it = found[0]
+        field = "confirms" if vote == "confirm" else "disputes"
+        try:
+            resp = self.t_reports.update_item(
+                Key={"junction_id": it["junction_id"], "ts": to_ddb(it["ts"])},
+                UpdateExpression=f"ADD {field} :one, voters :v",
+                ConditionExpression="attribute_not_exists(voters) OR NOT contains(voters, :h)",
+                ExpressionAttributeValues={":one": 1, ":v": {voter}, ":h": voter}, ReturnValues="ALL_NEW")
+        except Exception as e:
+            if type(e).__name__ == "ConditionalCheckFailedException" or "ConditionalCheck" in str(e):
+                return "duplicate"
+            raise
+        a = from_ddb(resp["Attributes"])
+        return {"confirms": a.get("confirms", 0), "disputes": a.get("disputes", 0)}
 
     def live_reports(self, junction_id, now=None):
         from boto3.dynamodb.conditions import Key
         now = now or time.time()
         resp = self.t_reports.query(KeyConditionExpression=Key("junction_id").eq(junction_id)
                                     & Key("ts").gt(Decimal(str(now - REPORT_TTL_S))))
-        return [{"vis_class": i["vis_class"], "age_s": now - float(i["ts"])} for i in resp["Items"]]
+        out = []
+        for i in resp["Items"]:
+            if i.get("hazard", "fog") in ROAD_HAZARDS:
+                continue
+            w = vote_weight(int(i.get("confirms", 0)), int(i.get("disputes", 0)))
+            out += [{"vis_class": i["vis_class"], "age_s": now - float(i["ts"])}] * w
+        return out
 
     def recent_reports(self, now=None):
         from boto3.dynamodb.conditions import Attr
         now = now or time.time()
         fe = Attr("expires_at").gt(Decimal(str(now))) & Attr("lat").exists()
-        return [{"lat": i["lat"], "lng": i["lng"], "vis_class": i["vis_class"], "age_s": now - i["ts"]}
-                for i in self._scan(self.t_reports, FilterExpression=fe) if i["expires_at"] > now and "lat" in i]
+        out = []
+        for i in self._scan(self.t_reports, FilterExpression=fe):
+            c, d = int(i.get("confirms", 0)), int(i.get("disputes", 0))
+            if i["expires_at"] > now and "lat" in i and vote_weight(c, d) > 0:
+                out.append({"id": i["report_id"], "lat": i["lat"], "lng": i["lng"], "vis_class": i["vis_class"],
+                            "hazard": i.get("hazard", "fog"), "confirms": c, "disputes": d, "age_s": now - i["ts"]})
+        return out
 
     # live riders (opt-in; keyed by session, TTL attribute expires_at; reads still filter)
     def put_live(self, session, label, lat, lng, speed_kmh, now=None):

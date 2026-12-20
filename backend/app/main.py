@@ -12,15 +12,36 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from fogpace_core import fuse_rider, nudge, roster as core_roster, safe_pace
 from fogpace_core import band_to_vis_m, zones
 
-from . import live, service, zones_api
+from . import fogvision, live, readings, service, zones_api
 from .auth import require
-from .store import make_store
+from .store import ROAD_HAZARDS, make_store, voter_key
 
 app = FastAPI(title="FogPace API", version="0.1.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 store = make_store()
 app.include_router(zones_api.router)
 app.include_router(live.router)
+
+
+@app.on_event("startup")
+def start_live_stations():
+    """FOGPACE_LIVE_STATIONS=1: pull real Open-Meteo observations now and every 15 min (local runs).
+    On AWS the EventBridge-scheduled station fetcher does this instead."""
+    import os
+    if os.getenv("FOGPACE_LIVE_STATIONS") != "1":
+        return
+    import threading
+    from . import station_fetcher
+
+    def loop():
+        while True:
+            try:
+                station_fetcher.run(store)
+                service.run_fusion(store)
+            except Exception as e:      # keep the loop alive through network blips
+                print("station fetch failed:", e)
+            time.sleep(15 * 60)
+    threading.Thread(target=loop, daemon=True).start()
 SPEED_STOPPED_KMH = 5.0
 
 
@@ -41,12 +62,20 @@ async def val_err(_, exc):
     return JSONResponse({"error": "bad_request", "message": str(exc.errors()[0]["msg"])}, status_code=400)
 
 
+HAZARDS = ("fog", "smog", "rain", "dust", "slippery", "waterlogging")
+
+
 class ReportIn(BaseModel):
     lat: float = Field(ge=-90, le=90)
     lng: float = Field(ge=-180, le=180)
     vis_class: Literal["clear", "lt200", "lt50"]
     speed_kmh: float = Field(ge=0)
+    hazard: Literal["fog", "smog", "rain", "dust", "slippery", "waterlogging"] = "fog"
     ts: Optional[str] = None
+
+
+class VoteIn(BaseModel):
+    vote: Literal["confirm", "dispute"]
 
 
 class RosterIn(BaseModel):
@@ -94,12 +123,25 @@ def health():
 
 
 @app.post("/reports", status_code=202)
-def post_report(r: ReportIn, _=Depends(require("rider"))):
+def post_report(r: ReportIn, claims=Depends(require("rider"))):
     if r.speed_kmh > SPEED_STOPPED_KMH:  # server-side check of the 'only when stopped' rule
         raise HTTPException(400, "Reports are accepted only when stopped")
     j = service.nearest_junction(store, r.lat, r.lng)
-    rid, exp = store.put_report(j["junction_id"], r.vis_class, lat=coarse(r.lat), lng=coarse(r.lng))
+    vis = "clear" if r.hazard in ROAD_HAZARDS else r.vis_class     # road hazards say nothing about visibility
+    rid, exp = store.put_report(j["junction_id"], vis, lat=coarse(r.lat), lng=coarse(r.lng), hazard=r.hazard,
+                                owner_sub=claims.get("sub", ""))
     return {"report_id": rid, "expires_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(exp))}
+
+
+@app.post("/reports/{report_id}/vote")
+def vote_report(report_id: str, v: VoteIn, claims=Depends(require("rider"))):
+    """Confirm or dispute another rider's recent report. One vote per account per report."""
+    res = store.vote_report(report_id, voter_key(claims.get("sub", ""), report_id), v.vote)
+    if res is None:
+        raise HTTPException(404, "Report not found or expired")
+    if res == "duplicate":
+        raise HTTPException(400, "You already voted on this report")
+    return {"report_id": report_id, **res}
 
 
 @app.get("/rider/advice")
@@ -117,6 +159,38 @@ def rider_advice(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, 
         note = f"{st['band'].replace('_', ' ').title()} {st['label'].replace('_', '/')} ahead; ETA includes a fog slowdown."
     return {"junction_id": j["junction_id"], "band": st["band"], "label": st["label"],
             "safe_pace_kmh": kmh, "hold": pace["hold"], "eta_note": note, "provenance": st["provenance"]}
+
+
+class PhotoIn(BaseModel):
+    image_base64: str = Field(min_length=100, max_length=5_000_000)
+
+
+MAX_PHOTO_BYTES = 3_500_000
+
+
+@app.post("/rider/photo-check")
+def rider_photo_check(body: PhotoIn, _=Depends(require("rider"))):
+    """One photo -> Amazon Rekognition -> "is there fog?". The photo is not stored or logged."""
+    import base64
+    import binascii
+    try:
+        raw = base64.b64decode(body.image_base64, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(400, "image_base64 is not valid base64")
+    if len(raw) > MAX_PHOTO_BYTES:
+        raise HTTPException(400, "Photo is too large. Send a JPEG under 3.5 MB (a 640 px photo is enough).")
+    if not (raw[:3] == b"\xff\xd8\xff" or raw[:8] == b"\x89PNG\r\n\x1a\n"):
+        raise HTTPException(400, "Photo must be a JPEG or PNG")
+    try:
+        return fogvision.analyze(raw)
+    except Exception as e:                        # no credentials locally, throttling, service errors
+        raise HTTPException(503, f"Rekognition is not available right now ({type(e).__name__}).")
+
+
+@app.get("/rider/readings")
+def rider_readings(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le=180), _=Depends(require("rider"))):
+    """Latest fog / PM2.5 / AQI at the junction nearest to the rider. Poll it every few seconds for a live log."""
+    return readings.reading_for(store, lat, lng)
 
 
 @app.get("/rider/reports")

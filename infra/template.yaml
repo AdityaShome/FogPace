@@ -83,6 +83,10 @@ Resources:
         - DynamoDBCrudPolicy: {TableName: !Ref RostersTable}
         - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
         - DynamoDBCrudPolicy: {TableName: !Ref LiveRidersTable}
+        - Statement:                      # photo fog check; the photo is sent as bytes, nothing is stored
+            - Effect: Allow
+              Action: rekognition:DetectLabels
+              Resource: "*"
       Events:
         Any:
           Type: HttpApi

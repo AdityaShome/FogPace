@@ -6,6 +6,7 @@ import { riderTip } from "../live";
 import { BAND_HAZARD } from "../console/heat";
 import { syncLeafletHeat } from "../console/heatLayer";
 
+import { HAZARD } from "./hazards";
 const VIS = { clear: ["Clear", "#16a34a"], lt200: ["Under 200 m", "#ea580c"], lt50: ["Under 50 m", "#dc2626"] };
 const ago = (s) => (s < 90 ? "just now" : `${Math.round(s / 60)} min ago`);
 const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
@@ -50,9 +51,11 @@ export default function RiderMap({ pos, junctions, reports = [], riders = [], ne
         .on("click", (e) => { L.DomEvent.stopPropagation(e); selRef.current?.(j.id); }).addTo(layer.current);
     }
     for (const r of reports) {   // other riders' fog reports: anonymous, approximate, last 15 min
-      const [label, color] = VIS[r.vis_class];
+      const [vlabel, color] = VIS[r.vis_class];
+      const hz = HAZARD[r.hazard];
+      const label = hz && hz.road ? hz.label : `${hz ? hz.label + ", " : ""}${vlabel}`;
       L.circleMarker([r.lat, r.lng], { radius: 5, color, weight: 2, dashArray: "2 3", fillColor: color, fillOpacity: 0.35 })
-        .bindTooltip(`Rider report: ${label}, ${ago(r.age_s)} (approximate spot)`, { direction: "top" }).addTo(layer.current);
+        .bindTooltip(`Rider report: ${label}, ${ago(r.age_s)} (approximate spot)${r.confirms ? ` · ${r.confirms} confirmed` : ""}`, { direction: "top" }).addTo(layer.current);
     }
     for (const r of riders) {    // opted-in riders: small blue dots, hollow when simulated
       L.circleMarker([r.lat, r.lng], { radius: 4, color: "#1d4ed8", weight: 2, fillColor: "#1d4ed8", fillOpacity: r.simulated ? 0 : 0.9 })

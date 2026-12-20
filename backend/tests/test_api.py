@@ -120,7 +120,7 @@ def test_rider_reports_are_anonymous_coarse_and_rider_only(client):
     c.post("/reports", headers=RIDER, json={"lat": 13.03583, "lng": 77.59712, "vis_class": "lt50", "speed_kmh": 0})
     assert c.get("/rider/reports", headers=POLICE).status_code == 403
     rows = c.get("/rider/reports", headers=RIDER).json()
-    assert len(rows) == 1 and set(rows[0]) == {"lat", "lng", "vis_class", "age_s"}
+    assert len(rows) == 1 and set(rows[0]) == {"id", "lat", "lng", "vis_class", "hazard", "confirms", "disputes", "age_s"}
     assert rows[0]["lat"] == 13.035 and rows[0]["lng"] == 77.595          # snapped to the grid, not exact
     assert main.coarse(13.03583) != 13.03583
 
@@ -192,7 +192,7 @@ def test_demo_then_fusion_has_several_junctions_in_fog(client, monkeypatch):
     assert all("provenance" in j for j in rows)
     assert {j["provenance"] for j in rows} <= {"live", "estimate"}
     rr = c.get("/rider/reports", headers=RIDER).json()
-    assert len(rr) > 100 and set(rr[0]) == {"lat", "lng", "vis_class", "age_s"}
+    assert len(rr) > 100 and set(rr[0]) == {"id", "lat", "lng", "vis_class", "hazard", "confirms", "disputes", "age_s"}
 
 
 def test_make_store_demo_env(monkeypatch):
@@ -255,3 +255,112 @@ def test_rider_junction_card_has_no_officers_or_station():
     assert not ({"posted", "station", "parts"} & set(d))
     assert c.get(f"/rider/junctions/{jid}/detail", headers={"Authorization": "Bearer " + dev_token("police")}).status_code == 403
     assert c.get("/rider/junctions/NOPE/detail", headers=hr).status_code == 404
+
+
+def _other(sub):
+    return {"Authorization": f"Bearer {dev_token('rider', sub=sub)}"}
+
+
+def _post(c, who, **kw):
+    body = {**J3, "vis_class": "lt200", "speed_kmh": 0, **kw}
+    return c.post("/reports", headers=_other(who), json=body)
+
+
+def test_hazard_type_defaults_to_fog_and_is_validated(client):
+    c, _ = client
+    assert _post(c, "a").status_code == 202
+    assert _post(c, "a", hazard="rain").status_code == 202
+    assert _post(c, "a", hazard="volcano").status_code == 400
+    assert {r["hazard"] for r in c.get("/rider/reports", headers=RIDER).json()} == {"fog", "rain"}
+
+
+def test_road_hazard_is_shown_but_never_changes_fog_band(client):
+    c, store = client
+    _post(c, "a", hazard="slippery", vis_class="lt50")      # vis_class is ignored for road hazards
+    _post(c, "b", hazard="waterlogging", vis_class="lt50")
+    rows = c.get("/rider/reports", headers=RIDER).json()
+    assert len(rows) == 2 and {r["vis_class"] for r in rows} == {"clear"}
+    j = service.nearest_junction(store, J3["lat"], J3["lng"])
+    assert store.live_reports(j["junction_id"]) == []
+
+
+def test_confirm_dispute_one_vote_each_and_not_own_report(client):
+    c, store = client
+    rid = _post(c, "alice").json()["report_id"]
+    vote = lambda who, v: c.post(f"/reports/{rid}/vote", headers=_other(who), json={"vote": v})
+    assert vote("alice", "confirm").status_code == 400               # own report
+    assert vote("bob", "confirm").json() == {"report_id": rid, "confirms": 1, "disputes": 0}
+    assert vote("bob", "dispute").status_code == 400                 # already voted
+    assert c.post("/reports/rep_nope/vote", headers=_other("bob"), json={"vote": "confirm"}).status_code == 404
+    assert c.post(f"/reports/{rid}/vote", headers=_other("bob"), json={"vote": "maybe"}).status_code == 400
+    assert c.post(f"/reports/{rid}/vote", headers=POLICE, json={"vote": "confirm"}).status_code == 403
+    j = service.nearest_junction(store, J3["lat"], J3["lng"])
+    assert len(store.live_reports(j["junction_id"])) == 2            # 1 report + 1 confirmation
+
+
+def test_disputed_report_stops_counting_and_leaves_the_map(client):
+    c, store = client
+    rid = _post(c, "alice").json()["report_id"]
+    for who in ("b", "c"):
+        c.post(f"/reports/{rid}/vote", headers=_other(who), json={"vote": "dispute"})
+    j = service.nearest_junction(store, J3["lat"], J3["lng"])
+    assert store.live_reports(j["junction_id"]) == []
+    assert c.get("/rider/reports", headers=RIDER).json() == []
+
+
+def _jpeg_b64():
+    import base64
+    return base64.b64encode(b"\xff\xd8\xff\xe0" + b"0" * 200).decode()
+
+
+class _FakeRek:
+    def __init__(self, labels): self.labels, self.sent = labels, None
+    def detect_labels(self, **kw): self.sent = kw; return {"Labels": self.labels}
+
+
+def test_photo_check_fog_and_no_fog(client, monkeypatch):
+    from app import fogvision
+    c, store = client
+    fog = _FakeRek([{"Name": "Fog", "Confidence": 96.2, "Aliases": []}, {"Name": "Road", "Confidence": 90, "Aliases": []}])
+    monkeypatch.setattr(fogvision, "get_client", lambda: fog)
+    r = c.post("/rider/photo-check", headers=RIDER, json={"image_base64": _jpeg_b64()}).json()
+    assert r["fog_detected"] is True and r["vis_class"] == "lt200" and r["fog_score"] > 0.9 and r["labels"][0]["name"] == "Fog"
+    assert fog.sent["Image"]["Bytes"][:3] == b"\xff\xd8\xff"             # bytes only, no S3 object
+    clear = _FakeRek([{"Name": "Road", "Confidence": 99, "Aliases": []}, {"Name": "Smoke", "Confidence": 70, "Aliases": []}])
+    monkeypatch.setattr(fogvision, "get_client", lambda: clear)
+    r = c.post("/rider/photo-check", headers=RIDER, json={"image_base64": _jpeg_b64()}).json()
+    assert r["fog_detected"] is False and r["vis_class"] == "clear"       # smoke alone is not fog
+
+
+def test_photo_check_rules(client, monkeypatch):
+    import base64
+    from app import fogvision
+    c, store = client
+    monkeypatch.setattr(fogvision, "get_client", lambda: _FakeRek([]))
+    assert c.post("/rider/photo-check", headers=POLICE, json={"image_base64": _jpeg_b64()}).status_code == 403
+    assert c.post("/rider/photo-check", headers=RIDER, json={"image_base64": "!!notbase64" * 20}).status_code == 400
+    notimg = base64.b64encode(b"hello world" * 30).decode()
+    assert c.post("/rider/photo-check", headers=RIDER, json={"image_base64": notimg}).status_code == 400
+    big = base64.b64encode(b"\xff\xd8\xff" + b"0" * 3_600_000).decode()
+    assert c.post("/rider/photo-check", headers=RIDER, json={"image_base64": big}).status_code == 400
+
+    class Boom:
+        def detect_labels(self, **kw): raise RuntimeError("no credentials")
+    monkeypatch.setattr(fogvision, "get_client", lambda: Boom())
+    r = c.post("/rider/photo-check", headers=RIDER, json={"image_base64": _jpeg_b64()})
+    assert r.status_code == 503 and "not available" in r.json()["message"]
+
+
+def test_rider_readings_real_and_simulated(client):
+    c, store = client
+    j = store.junctions["J3"]
+    store.put_station_obs(j["station_id"], vis_m=400, rh=90, pm25=100)
+    r = c.get("/rider/readings", headers=RIDER, params={"lat": j["lat"], "lng": j["lng"]}).json()
+    assert r["junction_id"] == "J3" and r["pm25"] == 100 and r["aqi"] == 234 and r["aqi_label"] == "Poor"
+    assert r["simulated"] is False and 0 <= r["fog_pct"] <= 100 and r["humidity"] == 90
+    from app import readings
+    a = readings.reading_for(store, j["lat"], j["lng"], now=1000.0, simulate=True)
+    b = readings.reading_for(store, j["lat"], j["lng"], now=1030.0, simulate=True)
+    assert a["simulated"] and a["fog_pct"] != b["fog_pct"] and a["pm25"] != b["pm25"]       # moves over time
+    assert readings.reading_for(store, j["lat"], j["lng"], now=1000.0, simulate=True) == a     # but repeatable
+    assert c.get("/rider/readings", headers=POLICE, params={"lat": 13, "lng": 77}).status_code == 403

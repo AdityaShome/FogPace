@@ -504,3 +504,42 @@ td.heat.gap span { color: #b91c1c; letter-spacing: .06em; font-size: .8rem; }
 .ofc { cursor: pointer; }
 .selbar { margin: 0; padding: 8px 14px; background: #eff6ff; border-bottom: 1px solid var(--line); font-size: .9rem; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .selbar button { margin-left: auto; padding: 4px 12px; min-height: 0; }
+
+/* hazard type, camera check, report voting */
+.hazard-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.hazard-chips button { padding: 8px 12px; border-radius: 999px; font-size: .9rem; min-height: 40px; }
+.hazard-chips button.on { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+.camrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0; }
+.camrow small { color: var(--mute); }
+.camcheck { margin: 8px 0; padding: 10px; border: 1px dashed #93c5fd; border-radius: 12px; background: rgba(255,255,255,.5); }
+.camview { width: 100%; max-height: 240px; background: #000; border-radius: 8px; object-fit: cover; }
+.camresult { display: grid; gap: 2px; margin-top: 8px; }
+.camresult small { color: var(--mute); }
+.big.suggested { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+.votes { display: flex; gap: 6px; }
+.votes button { padding: 6px 10px; font-size: .85rem; min-height: 36px; }
+
+.awscheck { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; margin-top: 8px; padding: 8px 10px; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; }
+.awscheck small { color: var(--mute); }
+
+/* live readings: log + graphs */
+.lr-log { max-height: 290px; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.lr-log table { width: 100%; border-collapse: collapse; font-size: .86rem; font-variant-numeric: tabular-nums; }
+.lr-log th { text-align: left; font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: var(--mute); padding: 6px 10px; background: #f8fafc; position: sticky; top: 0; }
+.lr-log td { padding: 5px 10px; border-top: 1px solid #eef2f7; }
+.lr-log td.up { color: #dc2626; } .lr-log td.up::after { content: " \2191"; }
+.lr-log td.down { color: #16a34a; } .lr-log td.down::after { content: " \2193"; }
+.lr-log small { color: var(--mute); }
+.lr-new { animation: lrflash 1.6s ease-out; }
+@keyframes lrflash { from { background: #dbeafe; } to { background: transparent; } }
+.lr-graphs { display: grid; gap: 10px; margin-top: 12px; }
+.lr-graph { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: #fff; }
+.lr-ghead { display: flex; gap: 10px; align-items: baseline; font-size: .86rem; }
+.lr-ghead .lr-trend { margin-left: auto; font-weight: 700; }
+.lr-graph svg { width: 100%; height: 64px; display: block; }
+.lr-ax { font-size: 8px; fill: var(--mute); }
+
+.camtools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0; font-size: .85rem; }
+.camtools select { max-width: 240px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+.camtools .filebtn { cursor: pointer; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.camview { max-width: 100%; border-radius: 10px; }

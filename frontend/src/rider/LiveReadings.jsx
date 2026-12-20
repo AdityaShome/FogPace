@@ -23,7 +23,7 @@ function Graph({ s, history }) {
       <div className="lr-ghead">
         <b style={{ color: s.color }}>{s.label}</b>
         <span>{last == null ? "no data" : s.show(last)}</span>
-        {t && <span className="lr-trend" style={{ color: TONE[t] }} title={WORD[t]}>{ARROW[t]} {WORD[t]}</span>}
+        {t && <span className={`lr-trend ${t}`} style={{ color: TONE[t] }} title={WORD[t]}>{ARROW[t]} {WORD[t]}</span>}
       </div>
       {c ? (
         <svg viewBox="0 0 600 64" preserveAspectRatio="none" role="img" aria-label={`${s.label} over the last ${history.length} readings`}>

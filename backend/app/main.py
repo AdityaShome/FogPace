@@ -27,13 +27,13 @@ app.include_router(live.router)
 
 @app.on_event("startup")
 def start_live_stations():
-    """FOGPACE_LIVE_STATIONS=1: pull real Open-Meteo observations now and every 15 min (local runs).
-    On AWS the EventBridge-scheduled station fetcher does this instead."""
-    import os
-    if os.getenv("FOGPACE_LIVE_STATIONS") != "1":
+    """Pull real OpenAQ/Open-Meteo observations now and every 15 min when enabled or OPENAQ_API_KEY is configured."""
+    from . import station_fetcher
+    if os.getenv("FOGPACE_STORE") == "dynamo" or "PYTEST_CURRENT_TEST" in os.environ:
+        return
+    if os.getenv("FOGPACE_LIVE_STATIONS") != "1" and not station_fetcher._openaq_key():
         return
     import threading
-    from . import station_fetcher
 
     def loop():
         while True:

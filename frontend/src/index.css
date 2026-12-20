@@ -531,15 +531,18 @@ td.heat.gap span { color: #b91c1c; letter-spacing: .06em; font-size: .8rem; }
 .lr-log table { width: 100%; border-collapse: collapse; font-size: .86rem; font-variant-numeric: tabular-nums; }
 .lr-log th { text-align: left; font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: var(--mute); padding: 6px 10px; background: #f8fafc; position: sticky; top: 0; }
 .lr-log td { padding: 5px 10px; border-top: 1px solid #eef2f7; }
-.lr-log td.up { color: #dc2626; } .lr-log td.up::after { content: " \2191"; }
-.lr-log td.down { color: #16a34a; } .lr-log td.down::after { content: " \2193"; }
+.lr-log td.up { color: #dc2626; font-weight: 700; background: rgba(220, 38, 38, 0.08); } .lr-log td.up::after { content: " \2191"; }
+.lr-log td.down { color: #16a34a; font-weight: 700; background: rgba(22, 163, 74, 0.08); } .lr-log td.down::after { content: " \2193"; }
 .lr-log small { color: var(--mute); }
 .lr-new { animation: lrflash 1.6s ease-out; }
 @keyframes lrflash { from { background: #dbeafe; } to { background: transparent; } }
 .lr-graphs { display: grid; gap: 10px; margin-top: 12px; }
 .lr-graph { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: #fff; }
 .lr-ghead { display: flex; gap: 10px; align-items: baseline; font-size: .86rem; }
-.lr-ghead .lr-trend { margin-left: auto; font-weight: 700; }
+.lr-ghead .lr-trend { margin-left: auto; font-weight: 700; padding: 2px 8px; border-radius: 99px; font-size: .78rem; }
+.lr-ghead .lr-trend.rising { background: rgba(220, 38, 38, 0.1); }
+.lr-ghead .lr-trend.falling { background: rgba(22, 163, 74, 0.1); }
+.lr-ghead .lr-trend.steady { background: rgba(100, 116, 139, 0.12); }
 .lr-graph svg { width: 100%; height: 64px; display: block; }
 .lr-ax { font-size: 8px; fill: var(--mute); }
 
@@ -713,6 +716,7 @@ td.heat.gap span { color: #b91c1c; letter-spacing: .06em; font-size: .8rem; }
   background: #3b82f6;
   border-color: #3b82f6;
 }
+[data-theme="dark"] input[type=text],
 [data-theme="dark"] input[type=number],
 [data-theme="dark"] input[type=email],
 [data-theme="dark"] input[type=password],
@@ -722,6 +726,7 @@ td.heat.gap span { color: #b91c1c; letter-spacing: .06em; font-size: .8rem; }
   border-color: #334155;
   color: var(--ink);
 }
+[data-theme="dark"] input::placeholder { color: #64748b; }
 [data-theme="dark"] .panel,
 [data-theme="dark"] .card,
 [data-theme="dark"] .detail,
@@ -826,3 +831,47 @@ td.heat.gap span { color: #b91c1c; letter-spacing: .06em; font-size: .8rem; }
 [data-theme="dark"] .leaflet-control-attribution a { color: #60a5fa !important; }
 [data-theme="dark"] .maplibregl-popup-content { background: #131c26; color: #e8eef4; border: 1px solid #263444; }
 [data-theme="dark"] .toast { background: #e8eef4; color: #0b1118; }
+[data-theme="dark"] .lr-log,
+[data-theme="dark"] .lr-graph {
+  background: #0f1722;
+  border-color: #263444;
+  color: var(--ink);
+}
+[data-theme="dark"] .lr-log th {
+  background: #1a2532;
+  color: #cbd5e1;
+}
+[data-theme="dark"] .lr-log td {
+  border-top-color: #263444;
+  color: var(--ink);
+}
+[data-theme="dark"] .lr-log td.up { color: #fca5a5; background: rgba(239, 68, 68, 0.16); }
+[data-theme="dark"] .lr-log td.down { color: #6ee7b7; background: rgba(16, 185, 129, 0.16); }
+[data-theme="dark"] .lr-ghead .lr-trend.rising { color: #fca5a5 !important; background: rgba(239, 68, 68, 0.18); }
+[data-theme="dark"] .lr-ghead .lr-trend.falling { color: #6ee7b7 !important; background: rgba(16, 185, 129, 0.18); }
+[data-theme="dark"] .lr-ghead .lr-trend.steady { color: #94a3b8 !important; background: rgba(148, 163, 184, 0.14); }
+[data-theme="dark"] .camcheck {
+  background: rgba(11, 17, 24, 0.65);
+  border-color: #334155;
+}
+[data-theme="dark"] .camtools .filebtn,
+[data-theme="dark"] .citypick select {
+  background: #0b1118;
+  border-color: #334155;
+  color: var(--ink);
+}
+[data-theme="dark"] .awscheck {
+  background: rgba(120, 53, 15, 0.28);
+  border-color: rgba(251, 191, 36, 0.4);
+  color: #fde68a;
+}
+[data-theme="dark"] .selbar {
+  background: #1a2532;
+  border-bottom-color: #263444;
+}
+[data-theme="dark"] .chips span {
+  background: #1a2532;
+  border-color: #334155;
+  color: var(--ink);
+}
+[data-theme="dark"] .parts { background: #1e293b; }

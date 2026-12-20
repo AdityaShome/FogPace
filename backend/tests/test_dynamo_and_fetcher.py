@@ -174,3 +174,12 @@ def test_dynamo_weights_optional_live_and_handlers(store, monkeypatch):
                         "rawQueryString": "", "headers": {},
                         "requestContext": {"http": {"method": "GET", "path": "/health", "sourceIp": "127.0.0.1"}}}, None)
     assert res["statusCode"] == 200
+
+    # CloudFormation CustomResource Create + Delete paths
+    sent = []
+    monkeypatch.setattr(handlers, "_cfn_respond", lambda ev, ctx, st, data=None, reason="": sent.append((ev["RequestType"], st)))
+    handlers.seed({"ResponseURL": "https://cfn.invalid/cb", "RequestType": "Create",
+                   "StackId": "s", "RequestId": "r", "LogicalResourceId": "Seed"}, None)
+    handlers.seed({"ResponseURL": "https://cfn.invalid/cb", "RequestType": "Delete",
+                   "StackId": "s", "RequestId": "r", "LogicalResourceId": "Seed"}, None)
+    assert sent == [("Create", "SUCCESS"), ("Delete", "SUCCESS")]

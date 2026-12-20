@@ -104,10 +104,12 @@ class DynamoStore:
         now = now or time.time()
         return [i for i in self._scan(self.t_live) if i["updated_at"] + LIVE_TTL_S > now]
 
-    # stations
+    # stations (48h TTL so StationObsTable stays small and free-tier safe)
     def put_station_obs(self, station_id, vis_m, rh, pm25, ts=None):
-        self.t_station.put_item(Item=to_ddb({"station_id": station_id, "ts": ts or time.time(),
-                                             "vis_m": vis_m, "rh": rh, "pm25": pm25}))
+        t = ts or time.time()
+        self.t_station.put_item(Item=to_ddb({"station_id": station_id, "ts": t,
+                                             "vis_m": vis_m, "rh": rh, "pm25": pm25,
+                                             "expires_at": int(t + 48 * 3600)}))
 
     def latest_station(self, station_id):
         from boto3.dynamodb.conditions import Key
@@ -145,10 +147,10 @@ class DynamoStore:
     def put_junction_state(self, jid, st):
         self.t_state.put_item(Item=to_ddb({**st, "junction_id": jid}))
 
-    # rosters: payload kept as a JSON string + "LATEST" pointer for O(1) lookup
+    # rosters: payload kept as a JSON string + "LATEST" pointer for O(1) lookup (30d TTL on history)
     def put_roster(self, rid, payload, created_at):
         item = {"payload": json.dumps(payload), "created_at": Decimal(str(created_at))}
-        self.t_rosters.put_item(Item={"roster_id": rid, **item})
+        self.t_rosters.put_item(Item={"roster_id": rid, "expires_at": int(created_at + 30 * 86400), **item})
         self.t_rosters.put_item(Item={"roster_id": "LATEST", **item})
 
     def latest_roster(self):

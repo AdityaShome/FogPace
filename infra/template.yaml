@@ -1,16 +1,30 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
-Description: FogPace - API, Cognito (rider/police), 7 DynamoDB tables, timers
+Description: FogPace - Zero-cost AWS Free-Tier deployment (API, Cognito, 8 DynamoDB tables, EventBridge, auto-seed)
+
+Parameters:
+  BudgetAlertEmail:
+    Type: String
+    Default: ""
+    Description: Optional email for $0.01 AWS zero-spend budget alert (leave blank to skip).
+  AllowedOrigin:
+    Type: String
+    Default: "*"
+    Description: Frontend origin for CORS (e.g. https://your-app.amplifyapp.com or *).
+
+Conditions:
+  HasBudgetEmail: !Not [!Equals [!Ref BudgetAlertEmail, ""]]
 
 Globals:
   Function:
     Runtime: python3.12
     Timeout: 20
-    MemorySize: 512
+    MemorySize: 256
     Layers: [!Ref CoreLayer]
     Environment:
       Variables:
         FOGPACE_STORE: dynamo
+        FOGPACE_TZ: Asia/Kolkata
         T_JUNCTIONS: !Ref JunctionsTable
         T_REPORTS: !Ref ReportsTable
         T_STATION_OBS: !Ref StationObsTable
@@ -25,7 +39,7 @@ Resources:
   UserPool:
     Type: AWS::Cognito::UserPool
     Properties:
-      UserPoolName: fogpace-users
+      UserPoolName: !Sub ${AWS::StackName}-users
       AutoVerifiedAttributes: [email]
       UsernameAttributes: [email]
       Policies:
@@ -48,7 +62,7 @@ Resources:
     Type: AWS::Serverless::LayerVersion
     Metadata: {BuildMethod: makefile}
     Properties:
-      LayerName: fogpace-core
+      LayerName: !Sub ${AWS::StackName}-core
       ContentUri: ../core
       CompatibleRuntimes: [python3.12]
 
@@ -56,9 +70,9 @@ Resources:
     Type: AWS::Serverless::HttpApi
     Properties:
       CorsConfiguration:
-        AllowOrigins: ["*"]
+        AllowOrigins: [!Ref AllowedOrigin]
         AllowHeaders: [Authorization, Content-Type]
-        AllowMethods: [GET, POST, OPTIONS]
+        AllowMethods: [GET, POST, PUT, DELETE, OPTIONS]
       Auth:
         DefaultAuthorizer: Cognito
         Authorizers:
@@ -69,30 +83,56 @@ Resources:
               issuer: !Sub https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}
               audience: [!Ref UserPoolClient]
 
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-api
+      RetentionInDays: 7
+
   ApiFunction:
     Type: AWS::Serverless::Function
     Properties:
+      FunctionName: !Sub ${AWS::StackName}-api
       CodeUri: ../backend
       Handler: handlers.api
+      MemorySize: 512
+      LoggingConfig: {LogGroup: !Ref ApiLogGroup}
+      Environment:
+        Variables:
+          FOGPACE_VERIFY_JWT: "1"
       Policies:
         - DynamoDBCrudPolicy: {TableName: !Ref JunctionsTable}
         - DynamoDBCrudPolicy: {TableName: !Ref ReportsTable}
         - DynamoDBReadPolicy: {TableName: !Ref StationObsTable}
         - DynamoDBCrudPolicy: {TableName: !Ref JunctionStateTable}
-        - DynamoDBReadPolicy: {TableName: !Ref OfficersTable}
+        - DynamoDBCrudPolicy: {TableName: !Ref OfficersTable}
         - DynamoDBCrudPolicy: {TableName: !Ref RostersTable}
         - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
         - DynamoDBCrudPolicy: {TableName: !Ref LiveRidersTable}
       Events:
+        Root:
+          Type: HttpApi
+          Properties: {ApiId: !Ref Api, Path: "/", Method: GET, Auth: {Authorizer: NONE}}
+        Health:
+          Type: HttpApi
+          Properties: {ApiId: !Ref Api, Path: "/health", Method: GET, Auth: {Authorizer: NONE}}
         Any:
           Type: HttpApi
           Properties: {ApiId: !Ref Api, Path: "/{proxy+}", Method: ANY}
 
+  FusionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-fusion
+      RetentionInDays: 7
+
   FusionFunction:
     Type: AWS::Serverless::Function
     Properties:
+      FunctionName: !Sub ${AWS::StackName}-fusion
       CodeUri: ../backend
       Handler: handlers.fusion
+      LoggingConfig: {LogGroup: !Ref FusionLogGroup}
       Policies:
         - DynamoDBReadPolicy: {TableName: !Ref JunctionsTable}
         - DynamoDBReadPolicy: {TableName: !Ref ReportsTable}
@@ -106,11 +146,19 @@ Resources:
           Type: Schedule
           Properties: {Schedule: rate(5 minutes)}
 
+  StationFetcherLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-stations
+      RetentionInDays: 7
+
   StationFetcherFunction:
     Type: AWS::Serverless::Function
     Properties:
+      FunctionName: !Sub ${AWS::StackName}-stations
       CodeUri: ../backend
       Handler: handlers.stations
+      LoggingConfig: {LogGroup: !Ref StationFetcherLogGroup}
       Policies:
         - DynamoDBCrudPolicy: {TableName: !Ref StationObsTable}
       Events:
@@ -118,26 +166,48 @@ Resources:
           Type: Schedule
           Properties: {Schedule: rate(15 minutes)}
 
-  SeedFunction:   # invoke once after deploy: aws lambda invoke --function-name <SeedFunction> out.json
+  SeedLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-seed
+      RetentionInDays: 7
+
+  SeedFunction:
     Type: AWS::Serverless::Function
     Properties:
+      FunctionName: !Sub ${AWS::StackName}-seed
       CodeUri: ../backend
       Handler: handlers.seed
+      Timeout: 30
+      LoggingConfig: {LogGroup: !Ref SeedLogGroup}
       Policies:
         - DynamoDBCrudPolicy: {TableName: !Ref JunctionsTable}
         - DynamoDBCrudPolicy: {TableName: !Ref OfficersTable}
+        - DynamoDBCrudPolicy: {TableName: !Ref StationObsTable}
+        - DynamoDBCrudPolicy: {TableName: !Ref JunctionStateTable}
+        - DynamoDBReadPolicy: {TableName: !Ref ReportsTable}
+        - DynamoDBReadPolicy: {TableName: !Ref RostersTable}
+        - DynamoDBCrudPolicy: {TableName: !Ref AlertsTable}
 
-  # --------------------------------------------------------------- tables
+  SeedCustomResource:
+    Type: Custom::SeedData
+    Properties:
+      ServiceToken: !GetAtt SeedFunction.Arn
+      SeedVersion: "1"
+
+  # --------------------------------------------------------------- tables (Total: 21 RCU + 18 WCU <= 25/25 Always Free)
   JunctionsTable:
     Type: AWS::DynamoDB::Table
     Properties:
-      BillingMode: PAY_PER_REQUEST
+      BillingMode: PROVISIONED
+      ProvisionedThroughput: {ReadCapacityUnits: 2, WriteCapacityUnits: 1}
       AttributeDefinitions: [{AttributeName: junction_id, AttributeType: S}]
       KeySchema: [{AttributeName: junction_id, KeyType: HASH}]
   ReportsTable:
     Type: AWS::DynamoDB::Table
     Properties:
-      BillingMode: PAY_PER_REQUEST
+      BillingMode: PROVISIONED
+      ProvisionedThroughput: {ReadCapacityUnits: 4, WriteCapacityUnits: 4}
       AttributeDefinitions:
         - {AttributeName: junction_id, AttributeType: S}
         - {AttributeName: ts, AttributeType: N}
@@ -148,44 +218,76 @@ Resources:
   LiveRidersTable:
     Type: AWS::DynamoDB::Table
     Properties:
-      BillingMode: PAY_PER_REQUEST
+      BillingMode: PROVISIONED
+      ProvisionedThroughput: {ReadCapacityUnits: 2, WriteCapacityUnits: 2}
       AttributeDefinitions: [{AttributeName: session, AttributeType: S}]
       KeySchema: [{AttributeName: session, KeyType: HASH}]
       TimeToLiveSpecification: {AttributeName: expires_at, Enabled: true}
   StationObsTable:
     Type: AWS::DynamoDB::Table
     Properties:
-      BillingMode: PAY_PER_REQUEST
+      BillingMode: PROVISIONED
+      ProvisionedThroughput: {ReadCapacityUnits: 2, WriteCapacityUnits: 2}
       AttributeDefinitions:
         - {AttributeName: station_id, AttributeType: S}
         - {AttributeName: ts, AttributeType: N}
       KeySchema:
         - {AttributeName: station_id, KeyType: HASH}
         - {AttributeName: ts, KeyType: RANGE}
+      TimeToLiveSpecification: {AttributeName: expires_at, Enabled: true}
   JunctionStateTable:
     Type: AWS::DynamoDB::Table
     Properties:
-      BillingMode: PAY_PER_REQUEST
+      BillingMode: PROVISIONED
+      ProvisionedThroughput: {ReadCapacityUnits: 5, WriteCapacityUnits: 3}
       AttributeDefinitions: [{AttributeName: junction_id, AttributeType: S}]
       KeySchema: [{AttributeName: junction_id, KeyType: HASH}]
   OfficersTable:
     Type: AWS::DynamoDB::Table
     Properties:
-      BillingMode: PAY_PER_REQUEST
+      BillingMode: PROVISIONED
+      ProvisionedThroughput: {ReadCapacityUnits: 2, WriteCapacityUnits: 2}
       AttributeDefinitions: [{AttributeName: id, AttributeType: S}]
       KeySchema: [{AttributeName: id, KeyType: HASH}]
   RostersTable:
     Type: AWS::DynamoDB::Table
     Properties:
-      BillingMode: PAY_PER_REQUEST
+      BillingMode: PROVISIONED
+      ProvisionedThroughput: {ReadCapacityUnits: 2, WriteCapacityUnits: 2}
       AttributeDefinitions: [{AttributeName: roster_id, AttributeType: S}]
       KeySchema: [{AttributeName: roster_id, KeyType: HASH}]
+      TimeToLiveSpecification: {AttributeName: expires_at, Enabled: true}
   AlertsTable:
     Type: AWS::DynamoDB::Table
     Properties:
-      BillingMode: PAY_PER_REQUEST
+      BillingMode: PROVISIONED
+      ProvisionedThroughput: {ReadCapacityUnits: 2, WriteCapacityUnits: 2}
       AttributeDefinitions: [{AttributeName: alert_id, AttributeType: S}]
       KeySchema: [{AttributeName: alert_id, KeyType: HASH}]
+
+  # --------------------------------------------------------------- cost guardrail
+  ZeroSpendBudget:
+    Type: AWS::Budgets::Budget
+    Condition: HasBudgetEmail
+    Properties:
+      Budget:
+        BudgetName: !Sub ${AWS::StackName}-zero-spend
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: {Amount: 0.01, Unit: USD}
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+          Subscribers:
+            - {SubscriptionType: EMAIL, Address: !Ref BudgetAlertEmail}
+        - Notification:
+            NotificationType: FORECASTED
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+          Subscribers:
+            - {SubscriptionType: EMAIL, Address: !Ref BudgetAlertEmail}
 
 Outputs:
   ApiUrl: {Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com"}

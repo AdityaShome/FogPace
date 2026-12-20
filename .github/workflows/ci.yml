@@ -7,9 +7,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22", cache: "npm", cache-dependency-path: frontend/package-lock.json}
       - run: pip install -e core pytest -r backend/requirements.txt -r backend/requirements-dev.txt
-      - run: cd core && pytest -q
-      - run: cd backend && pytest -q
+      - run: cd core && python -m pytest -q
+      - run: cd backend && python -m pytest -q
+      - run: cd frontend && npm ci && npm test && npm run build
   deploy:
     needs: test
     if: github.ref == 'refs/heads/main' && vars.AWS_ROLE_ARN != ''

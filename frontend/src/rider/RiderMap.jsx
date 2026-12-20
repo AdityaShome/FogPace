@@ -13,7 +13,7 @@ const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
 // Rider map: you (blue dot) and the fog level at nearby junctions.
 // When there is no GPS (desktop demo), tapping the map moves the rider.
-export default function RiderMap({ pos, junctions, reports = [], riders = [], nearestId, routeCoords = [], onMove }) {
+export default function RiderMap({ pos, junctions, reports = [], riders = [], nearestId, routeCoords = [], trail = [], onMove, onSelect, showHeat = true }) {
   const el = useRef(null), map = useRef(null), layer = useRef(null), me = useRef(null);
   const moveRef = useRef(onMove), selRef = useRef(onSelect);
   useEffect(() => { moveRef.current = onMove; selRef.current = onSelect; });
@@ -34,6 +34,14 @@ export default function RiderMap({ pos, junctions, reports = [], riders = [], ne
     if (!centred.current) { map.current.setView([pos.lat, pos.lng], 13); centred.current = true; }
     else map.current.panTo([pos.lat, pos.lng], { animate: true });
   }, [pos.lat, pos.lng]);
+
+  const trailRef = useRef(null);
+  useEffect(() => {          // past route: a line behind the blue dot
+    if (!map.current) return;
+    const pts = trail.map((p) => [p.lat, p.lng]);
+    if (!trailRef.current) trailRef.current = L.polyline(pts, { color: "#2563eb", weight: 4, opacity: 0.6, lineCap: "round" }).addTo(map.current);
+    else trailRef.current.setLatLngs(pts);
+  }, [trail]);
 
   const heatRef = useRef(null);
   useEffect(() => {

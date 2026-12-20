@@ -99,7 +99,7 @@ function IndiaMapLive() {
             </select>
           </label>
           <span className="pill" style={{ background: isLive ? "#dcfce7" : "#dbeafe", color: isLive ? "#14532d" : "#0b1f3a", border: `1px solid ${isLive ? "#86efac" : "#93c5fd"}` }}>
-            {isLive ? "Live weather (Open-Meteo)" : "Simulated data"}
+            {isLive ? "Live weather (Open-Meteo)" : "Sample data"}
           </span>
         </div>
         {err && <div className="error" role="alert">{err}</div>}
@@ -115,7 +115,7 @@ function IndiaMapLive() {
               <dt>Hazard</dt><dd>{sel.hazard.toFixed(2)}</dd>
               <dt>Rider reports</dt><dd>{sel.reports ?? 0} (oldest {ago(sel.oldest_report_s)})</dd>
               <dt>Station</dt><dd>{sel.station_km != null ? `${sel.station_km} km away` : "none"}</dd>
-              <dt>Data</dt><dd>{sel.provenance === "live" ? "Live (Open-Meteo)" : "Simulated"}</dd>
+              <dt>Data</dt><dd>{sel.provenance === "live" ? "Live (Open-Meteo)" : "Sample"}</dd>
             </dl>
           </div>
         )}

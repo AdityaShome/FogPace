@@ -142,9 +142,11 @@ class DynamoStore:
         return [i for i in self._scan(self.t_live) if i["updated_at"] + LIVE_TTL_S > now]
 
     # stations
-    def put_station_obs(self, station_id, vis_m, rh, pm25, ts=None):
-        self.t_station.put_item(Item=to_ddb({"station_id": station_id, "ts": ts or time.time(),
-                                             "vis_m": vis_m, "rh": rh, "pm25": pm25}))
+    def put_station_obs(self, station_id, vis_m, rh, pm25, ts=None, pm25_src=None):
+        item = {"station_id": station_id, "ts": ts or time.time(), "vis_m": vis_m, "rh": rh, "pm25": pm25}
+        if pm25_src:
+            item["pm25_src"] = pm25_src
+        self.t_station.put_item(Item=to_ddb(item))
 
     def latest_station(self, station_id):
         from boto3.dynamodb.conditions import Key

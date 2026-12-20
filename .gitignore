@@ -6,3 +6,6 @@ __pycache__/
 
 # Local workspace for the separate rider and police apps (not committed)
 /apps/
+
+# Scratch screenshots
+/image.png

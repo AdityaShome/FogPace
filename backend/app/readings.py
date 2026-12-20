@@ -40,4 +40,5 @@ def reading_for(store, lat, lng, now=None, simulate=None):
     return {"ts": round(now, 1), "junction_id": jid, "junction": j["name"], "band": st["band"],
             "fog_pct": round(fog, 1), "visibility_m": None if vis is None else round(vis),
             "pm25": None if pm25 is None else round(pm25, 1), "aqi": aqi, "aqi_label": aqi_label(aqi),
-            "humidity": None if rh is None else round(rh), "provenance": st["provenance"], "simulated": bool(simulate)}
+            "humidity": None if rh is None else round(rh),
+            "pm25_source": (stn or {}).get("pm25_src") or None, "provenance": st["provenance"], "simulated": bool(simulate)}

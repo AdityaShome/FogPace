@@ -53,6 +53,7 @@ flowchart LR
 | **Cognito** | Sign-in. Two groups, `rider` and `police`, decide what each user can call. |
 | **DynamoDB** | 8 tables. Reports and live riders expire by TTL (15 min and 2 min). |
 | **EventBridge** | Schedules fusion (5 min) and weather fetch (15 min). |
+| **Rekognition** | Optional fog double-check. The rider can send one photo (never stored) and get labels back. |
 | **CloudWatch** | Lambda logs. |
 | **SAM / CloudFormation** | The whole stack is one template: `infra/template.yaml`. |
 
@@ -108,6 +109,7 @@ Fog reports are snapped to a ~500 m grid. Live location is opt-in, kept for 2 mi
 
 - **HeatShift** is an earlier project from the same team. `police-roster-api/heatshift-police-api/` is that old API, kept for reference only. FogPace does not run or import it. Everything else in this repository was written for this event.
 - Weather and air quality: [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
+- Real PM2.5 sensors (optional): [OpenAQ](https://openaq.org). Put `OPENAQ_API_KEY=...` in a local `.env` (see `.env.example`) and start the backend with `FOGPACE_LIVE_STATIONS=1`. In the cloud, pass `OpenAQApiKey` to `sam deploy`. Without a key the app uses the Open-Meteo model value.
 - Map data and tiles: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL). Address search: [Nominatim](https://nominatim.org). Routing: [OSRM](https://project-osrm.org) public demo server.
 - Libraries: [Leaflet](https://leafletjs.com) (BSD-2), [MapLibre GL JS](https://maplibre.org) (BSD-3), React, Vite and Vitest (MIT), FastAPI, Mangum and HTTPX (MIT/BSD), Hungarian assignment implemented in `core/fogpace_core/roster.py`.
 - Standards used for the rules: India Meteorological Department fog visibility bands; IRC 66-1976 stopping sight distance.

@@ -112,9 +112,9 @@ class MemoryStore:
         return [dict(v) for v in self.live.values()]
 
     # stations
-    def put_station_obs(self, station_id, vis_m, rh, pm25, ts=None):
+    def put_station_obs(self, station_id, vis_m, rh, pm25, ts=None, pm25_src=None):
         self.station_obs.append({"station_id": station_id, "ts": ts or time.time(),
-                                 "vis_m": vis_m, "rh": rh, "pm25": pm25})
+                                 "vis_m": vis_m, "rh": rh, "pm25": pm25, "pm25_src": pm25_src})
 
     def latest_station(self, station_id):
         obs = [o for o in self.station_obs if o["station_id"] == station_id]

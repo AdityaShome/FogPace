@@ -2,6 +2,13 @@ AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
 Description: FogPace - API, Cognito (rider/police), 7 DynamoDB tables, timers
 
+Parameters:
+  OpenAQApiKey:
+    Type: String
+    Default: ""
+    NoEcho: true
+    Description: Optional OpenAQ v3 key. If set, the weather fetcher uses the nearest real PM2.5 sensor.
+
 Globals:
   Function:
     Runtime: python3.12
@@ -115,6 +122,9 @@ Resources:
     Properties:
       CodeUri: ../backend
       Handler: handlers.stations
+      Environment:
+        Variables:
+          OPENAQ_API_KEY: !Ref OpenAQApiKey
       Policies:
         - DynamoDBCrudPolicy: {TableName: !Ref StationObsTable}
       Events:

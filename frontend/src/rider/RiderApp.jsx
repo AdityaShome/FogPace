@@ -8,6 +8,8 @@ import { enqueue, flush, pending } from "../queue";
 import { CONSENT, newSession } from "../live";
 import CameraCheck from "./CameraCheck";
 import LiveReadings from "./LiveReadings";
+import RouteHistory from "./RouteHistory";
+import { pastRoute, stepRide } from "./rideSim";
 import { HAZARDS, HAZARD, isRoad, loadVoted, saveVoted } from "./hazards";
 
 const STOPPED_KMH = 5;
@@ -96,18 +98,52 @@ export default function RiderApp() {
   const reqSeq = useRef(0);
   const session = useRef(null);
   const live = useRef({});
+  // Demo ride: a made-up past route (45 min before this session) that keeps moving, so no one has to travel to demo.
+  const [demoRide, setDemoRide] = useState(() => localStorage.getItem("fogpace.demoRide") !== "off");
+  const [trail, setTrail] = useState([]);
+  const loginAt = useRef(Date.now());
+  const ride = useRef(null);
+  const demoRef = useRef(demoRide);
+  demoRef.current = demoRide;
+  const [paused, setPaused] = useState(false);          // demo ride: stop on the spot so you can report
+  const pausedRef = useRef(false);
+  pausedRef.current = paused;
   live.current = { pos, kmh: 0 };
 
   // GPS: speed from the device when available; otherwise a simulator slider (desktop demo).
   useEffect(() => {
     if (!navigator.geolocation) return setGps("unavailable");
     const id = navigator.geolocation.watchPosition(
-      (p) => { setGps("live"); setPos({ lat: p.coords.latitude, lng: p.coords.longitude }); setSpeed((p.coords.speed ?? 0) * 3.6); },
+      (p) => {
+        setGps("live");
+        if (demoRef.current) return;                       // the demo ride is driving the position
+        const q = { lat: p.coords.latitude, lng: p.coords.longitude, speed_kmh: (p.coords.speed ?? 0) * 3.6, ts: Date.now() };
+        setPos({ lat: q.lat, lng: q.lng }); setSpeed(q.speed_kmh); setTrail((tr) => [...tr.slice(-1500), q]);
+      },
       () => setGps("unavailable"), { enableHighAccuracy: true, maximumAge: 5000 });
     return () => navigator.geolocation.clearWatch(id);
   }, []);
-  const kmh = gps === "live" ? speed : simSpeed;
-  const stopped = kmh < STOPPED_KMH;
+  useEffect(() => {
+    localStorage.setItem("fogpace.demoRide", demoRide ? "on" : "off");
+    if (!demoRide) return undefined;
+    if (!ride.current) {
+      const { ride: r, points } = pastRoute(Date.now(), 45, 10);
+      ride.current = r;
+      setTrail(points);
+      setPos({ lat: points.at(-1).lat, lng: points.at(-1).lng });
+      setSpeed(points.at(-1).speed_kmh);
+    }
+    const t = setInterval(() => {
+      if (pausedRef.current) return;
+      const p = { ...stepRide(ride.current, 12), ts: Date.now() };   // 12 s of riding every 3 s, so the dot visibly moves
+      setTrail((tr) => [...tr.slice(-1500), p]);
+      setPos({ lat: p.lat, lng: p.lng });
+      setSpeed(p.speed_kmh);
+    }, 3000);
+    return () => clearInterval(t);
+  }, [demoRide]);
+  const kmh = demoRide || gps === "live" ? speed : simSpeed;
+  const stopped = kmh < STOPPED_KMH || (demoRide && paused);
   live.current = { pos, kmh };
 
   // Live sharing: new random session id each time it is switched on; sent every 5 s; DELETE on off.
@@ -296,7 +332,7 @@ export default function RiderApp() {
 
   const b = BAND[advice?.band || "none"];
   const advisoryState = advice?.hold
-    ? { cls: "hold", label: "Hold — Do not proceed" }
+    ? { cls: "stop", label: "Hold — Do not proceed" }
     : advice?.band && advice.band !== "none"
       ? { cls: "caution", label: "Proceed with caution" }
       : { cls: "proceed", label: "Clear to proceed" };
@@ -365,7 +401,7 @@ export default function RiderApp() {
                     </p>
                     {advice.provenance !== "live" && (
                       <small>
-                        Based on {PROV[advice.provenance]?.toLowerCase() || "simulated"} conditions — not a confirmed live road measurement.
+                        Based on {PROV[advice.provenance]?.toLowerCase() || "sample"} conditions — not a confirmed live road measurement.
                       </small>
                     )}
                   </div>
@@ -450,6 +486,8 @@ export default function RiderApp() {
           {/* 1b. LIVE READINGS: history log + graphs */}
           <LiveReadings pos={pos} />
 
+          <RouteHistory trail={trail} demo={demoRide} onDemo={setDemoRide} loginAt={loginAt.current} junctions={nearby} />
+
           {/* 2. NEARBY JUNCTIONS + INTERACTIVE MAP */}
           <section className="card mapcard">
             <div style={{ padding: "16px 16px 10px" }}>
@@ -460,7 +498,7 @@ export default function RiderApp() {
               <p className="meta" style={{ margin: 0 }}>
                 {gps === "live"
                   ? "Blue dot is you. Dots show fog at nearby junctions."
-                  : "Demo: tap the map to move yourself. Big dots show fog at junctions."}
+                  : "Tap the map to move yourself. Big dots show fog at junctions."}
               </p>
             </div>
 
@@ -471,7 +509,8 @@ export default function RiderApp() {
               riders={riders}
               nearestId={advice?.junction_id}
               routeCoords={advice?.route_coords}
-              onMove={gps === "live" ? undefined : setPos}
+              onMove={gps === "live" || demoRide ? undefined : setPos}
+              trail={trail}
               onSelect={setSelJ}
               showHeat={heatOn}
             />
@@ -529,6 +568,11 @@ export default function RiderApp() {
                 ? "You are stopped. Tap what you can see."
                 : "Report buttons are disabled while moving, so you never report while riding."}
             </p>
+            {demoRide && (
+              <button type="button" className="pausebtn" onClick={() => { setPaused((x) => !x); setSpeed(0); }}>
+                {paused ? "▶ Resume the ride" : "⏸ Stop the ride here to report"}
+              </button>
+            )}
             <div className="hazard-chips" role="radiogroup" aria-label="Hazard type">
               {HAZARDS.map((h) => (
                 <button key={h.v} type="button" role="radio" aria-checked={hazard === h.v}
@@ -539,7 +583,7 @@ export default function RiderApp() {
             </div>
             {!isRoad(hazard) && (
               <div className="camrow">
-                <button type="button" disabled={!stopped || submitting} onClick={() => setCamOpen((o) => !o)}>
+                <button type="button" disabled={submitting} onClick={() => setCamOpen((o) => !o)}>
                   {camOpen ? "Close camera" : "📷 Detect with camera"}
                 </button>
                 <small>Judges haze on your phone or laptop camera. Photos are never saved. A photo leaves your device only if you ask AWS to double-check it.</small>
@@ -682,7 +726,7 @@ export default function RiderApp() {
             <p className="meta">{CONSENT}</p>
             {sharing && (
               <p className="meta">
-                Sharing is on. {riders.length} other rider{riders.length === 1 ? "" : "s"} visible (blue dots; hollow = simulated).
+                Sharing is on. {riders.length} other rider{riders.length === 1 ? "" : "s"} visible (blue dots; hollow = sample).
               </p>
             )}
           </section>
@@ -690,19 +734,19 @@ export default function RiderApp() {
           {/* DEMO CONTROLS */}
           <section className="card dev">
             <div className="section-head">
-              <h3>{gps === "live" ? "GPS live" : "Demo controls"}</h3>
-              <span className="demo-tag">{gps === "live" && !usingMock ? "Live GPS" : "Demo only"}</span>
+              <h3>{gps === "live" ? "GPS live" : "Ride controls"}</h3>
+              <span className="demo-tag">{gps === "live" && !usingMock ? "Live GPS" : "Sample ride"}</span>
             </div>
             <p className="meta">
-              Speed {Math.round(kmh)} km/h · {gps === "live" ? "from device GPS" : "GPS unavailable, simulated"}
+              Speed {Math.round(kmh)} km/h · {demoRide ? "sample ride" : gps === "live" ? "from device GPS" : "GPS unavailable, sample speed"}
             </p>
             {gps !== "live" && (
               <label>
-                Simulated speed (demo)
+                Sample speed
                 <input type="range" min="0" max="80" value={simSpeed} onChange={(e) => setSimSpeed(+e.target.value)} />
               </label>
             )}
-            {usingMock && <p className="meta">Mock API active: junction and advisory data is simulated.</p>}
+            {usingMock && <p className="meta">Mock API active: junction and advisory data is sample data.</p>}
           </section>
         </div>
       </div>

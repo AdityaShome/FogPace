@@ -29,6 +29,8 @@ const SEED = [["rep_s1", 13.034, 77.594, "lt50", "fog", 120], ["rep_s2", 13.039,
   ["rep_s3", 12.985, 77.61, "lt200", "fog", 600], ["rep_s4", 12.93, 77.62, "lt200", "rain", 60], ["rep_s5", 13.03, 77.59, "clear", "slippery", 200]];
 const reports = SEED.map(([id, lat, lng, vis_class, hazard, age]) => ({ id, lat, lng, vis_class, hazard, confirms: id === "rep_s1" ? 2 : 0, disputes: 0, ts: Date.now() - age * 1e3 }));
 const addedOfficers = [];
+const CONDITIONS = { respiratory: "Asthma / breathing problem", heart: "Heart condition", eyesight: "Eyesight problem", diabetes: "Diabetes", other: "Other (see note)" };
+let myOfficer = null, lastRoster = null;   // the signed-in officer's profile and the newest roster (mock only)
 const saved = {};
 
 const hazardOf = (band) => ({ none: 0.1, shallow: 0.3, moderate: 0.5, dense: 0.75, very_dense: 0.95 })[band];
@@ -172,13 +174,13 @@ export const mock = {
       const need = js.length - officer_ids.length;
       const ids = officer_ids;
       const partial = slots.flatMap((slot) => js.map((j, i) => ({ slot, junction_id: j.id, officer_id: ids[i] ?? null, fitness: ids[i] ? 0.6 : null, hazard: j.hazard })));
-      return {
+      return (lastRoster = {
         roster_id: "r_mock", feasible: false,
         unmet_rule: `coverage: ${js.length} junctions need an officer each slot, only ${officer_ids.length} officers`,
         assignments: [], metrics: null, stability_pct: null,
         diagnosis: { slot: null, junction_id: null, hazard: null, blocked: [], suggestions: [{ kind: "add_officer", officer_id: null, text: `Add at least ${need} more officer${need > 1 ? "s" : ""}, or reduce the number of junctions.` }] },
         partial_assignments: partial, unstaffed: partial.filter((a) => !a.officer_id).map(({ slot, junction_id }) => ({ slot, junction_id })),
-      };
+      });
     }
     const pool = [...officers, ...addedOfficers].filter((o) => officer_ids.includes(o.id));
     const w = { skill: 0.25, ...(weights || {}) };
@@ -191,8 +193,34 @@ export const mock = {
         const o = ranked[(i + t) % ranked.length];
         return { slot, junction_id: j.id, officer_id: o.id, fitness: +(0.5 + fit(o) / 2).toFixed(2), hazard: j.hazard };
       }));
-    return delay({ roster_id: "r_mock", feasible: true, unmet_rule: null, assignments,
+    return delay(lastRoster = { roster_id: "r_mock", feasible: true, unmet_rule: null, assignments,
       metrics: { max_exposure: 3.2, worst_post_h: 2, baseline: { max_exposure: 4.6, worst_post_h: 4 } }, stability_pct: 87, custom_weights: custom });
+  },
+  async me() { return delay({ linked: !!myOfficer, officer: myOfficer, conditions: CONDITIONS }); },
+  async saveProfile({ name, tier = "standard", skill = 0.75, age = 35, officer_id, police_id, station, lat, lng, conditions = [], note }) {
+    if (!name || !name.trim()) throw new Error("Enter your name");
+    if ((lat == null) !== (lng == null)) throw new Error("Give both latitude and longitude for your base location");
+    const t = conditions.length && tier === "standard" ? "sensitive" : tier;
+    const extra = { police_id: police_id?.trim() || null, station: station?.trim() || null, home: lat == null ? null : { lat, lng },
+      conditions: [...new Set(conditions)].sort(), health_note: note?.trim() || null };
+    const pick = officer_id && [...officers, ...addedOfficers].find((o) => o.id === officer_id);
+    myOfficer = myOfficer ? { ...myOfficer, name: name.trim(), age, tier: t, skill, ...extra }
+      : pick ? { ...pick, name: name.trim(), ...extra }
+      : { id: `O${officers.length + addedOfficers.length + 1}`, name: name.trim(), age, tier: t, skill, exposure_today: 0, ...extra };
+    return delay({ linked: true, officer: myOfficer });
+  },
+  async myShift() {
+    if (!myOfficer) throw Object.assign(new Error("No officer profile yet. Create your profile first."), { status: 404 });
+    if (!lastRoster) return delay({ officer: myOfficer, home: myOfficer.home, station: myOfficer.station, roster_id: null, city: null, shifts: [], note: "No roster has been published yet." });
+    const rows = (lastRoster.assignments.length ? lastRoster.assignments : lastRoster.partial_assignments).filter((a) => a.officer_id === myOfficer.id);
+    const hour = new Date().getHours();
+    const shifts = rows.sort((a, b) => a.slot.localeCompare(b.slot)).map((a) => {
+      const j = junctions.find((x) => x.junction_id === a.junction_id || x.id === a.junction_id) || {};
+      const h = parseInt(a.slot, 10);
+      return { slot: a.slot, junction_id: a.junction_id, junction: j.name || a.junction_id, lat: j.lat, lng: j.lng, hazard: a.hazard, state: h === hour ? "now" : h < hour ? "earlier" : "later" };
+    });
+    const nxt = shifts.find((s) => s.state === "later"); if (nxt) nxt.state = "next";
+    return delay({ officer: myOfficer, home: myOfficer.home, station: myOfficer.station, roster_id: lastRoster.roster_id, city: "bengaluru", feasible: lastRoster.feasible, shifts, note: shifts.length ? null : "You are not posted in the latest roster." });
   },
   async alerts() { return delay(alerts.map((a) => ({ ...a }))); },
   async decide(id, action) {

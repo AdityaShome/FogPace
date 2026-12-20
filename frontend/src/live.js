@@ -6,7 +6,7 @@ export function newSession() {
 }
 
 export const riderTip = (r) =>
-  `${r.label} - ${r.moving ? `moving ${Math.round(r.speed_kmh)} km/h` : "stopped"}${r.simulated ? " (simulated)" : ""}`;
+  `${r.label} - ${r.moving ? `moving ${Math.round(r.speed_kmh)} km/h` : "stopped"}${r.simulated ? " (sample)" : ""}`;
 
 export const CONSENT = "Other riders and the control room see a dot at your position while this is on. Nothing is kept after you stop or after 2 minutes without updates. No name is shown.";
 export const PRIVACY_NOTE = "Only riders who opted in are shown. No trails, no names.";

@@ -14,7 +14,9 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from fogpace_core import fuse_rider, nudge, roster as core_roster, safe_pace
 from fogpace_core import band_to_vis_m, zones
 
-from . import fogvision, live, readings, service, zones_api
+from .envfile import load_env
+load_env()
+from . import shifts, fogvision, live, readings, service, zones_api
 from .auth import require
 from .store import ROAD_HAZARDS, make_store, voter_key
 
@@ -126,6 +128,20 @@ class OfficerIn(BaseModel):
     skill: float = Field(default=0.75, ge=0.0, le=1.0)
     exposure_today: float = Field(default=0.0, ge=0.0, le=24.0)
     id: Optional[str] = Field(default=None, min_length=1, max_length=24, pattern=r"^[A-Za-z0-9_-]+$")
+
+
+class ProfileIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    age: int = Field(default=35, ge=18, le=75)
+    tier: Literal["standard", "sensitive", "restricted"] = "standard"
+    skill: float = Field(default=0.75, ge=0.0, le=1.0)
+    officer_id: Optional[str] = Field(default=None, min_length=1, max_length=24, pattern=r"^[A-Za-z0-9_-]+$")
+    police_id: Optional[str] = Field(default=None, min_length=2, max_length=24, pattern=r"^[A-Za-z0-9 ./_-]+$")
+    station: Optional[str] = Field(default=None, max_length=80)
+    lat: Optional[float] = Field(default=None, ge=-90, le=90)
+    lng: Optional[float] = Field(default=None, ge=-180, le=180)
+    conditions: list[str] = Field(default_factory=list, max_length=8)
+    note: Optional[str] = Field(default=None, max_length=200)
 
 
 class DecisionIn(BaseModel):
@@ -326,7 +342,7 @@ def post_roster(body: RosterIn, _=Depends(require("police"))):
     except (ValueError, KeyError) as e:
         raise HTTPException(400, str(e))
     rid = "r_" + uuid.uuid4().hex[:6]
-    result = {"roster_id": rid, **result}
+    result = {"roster_id": rid, "city": body.city or "bengaluru", **result}
     store.put_roster(rid, result, time.time())
     return result
 
@@ -368,6 +384,33 @@ def add_officer(body: OfficerIn, _=Depends(require("police"))):
     o = store.put_officer({"id": oid, "name": body.name.strip(), "age": body.age, "tier": body.tier,
                            "skill": round(body.skill, 2), "exposure_today": round(body.exposure_today, 2)})
     return {**{k: o[k] for k in ("id", "name", "tier", "skill", "exposure_today")}, "weights": o.get("weights")}
+
+
+@app.get("/me")
+def my_profile(claims=Depends(require("police"))):
+    """The officer record linked to this account (null until the officer signs up a profile)."""
+    o = shifts.find_officer(store, claims)
+    return {"linked": o is not None, "officer": shifts.public(o) if o else None, "conditions": shifts.CONDITIONS}
+
+
+@app.post("/me/profile")
+def save_my_profile(body: ProfileIn, claims=Depends(require("police"))):
+    """Sign-up step for police: create this account's officer record, or claim an existing free one."""
+    try:
+        o = shifts.link_or_create(store, claims, body.name, body.age, body.tier, body.skill, body.officer_id,
+                                  body.police_id, body.station, body.lat, body.lng, body.conditions, body.note)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"linked": True, "officer": shifts.public(o)}
+
+
+@app.get("/me/shift")
+def my_shift(claims=Depends(require("police"))):
+    """My upcoming posts from the latest published roster."""
+    o = shifts.find_officer(store, claims)
+    if o is None:
+        raise HTTPException(404, "No officer profile yet. Create your profile first.")
+    return {"officer": shifts.public(o), "home": o.get("home"), "station": o.get("station"), **shifts.upcoming(store, o)}
 
 
 @app.put("/officers/{officer_id}/weights")

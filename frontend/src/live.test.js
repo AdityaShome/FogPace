@@ -10,6 +10,6 @@ describe("live helpers", () => {
   it("formats tooltips", () => {
     expect(riderTip({ label: "Rider 417", moving: true, speed_kmh: 23.6 })).toBe("Rider 417 - moving 24 km/h");
     expect(riderTip({ label: "Rider 417", moving: false, speed_kmh: 0 })).toBe("Rider 417 - stopped");
-    expect(riderTip({ label: "Rider 9", moving: false, simulated: true })).toContain("simulated");
+    expect(riderTip({ label: "Rider 9", moving: false, simulated: true })).toContain("sample");
   });
 });

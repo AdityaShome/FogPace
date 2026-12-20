@@ -62,7 +62,7 @@ def station_for(store, junction, now, obs_cache=None):
             obs_cache[sid] = obs
     if not obs:
         return None
-    return {"vis_m": obs["vis_m"], "rh": obs["rh"], "pm25": obs["pm25"],
+    return {"vis_m": obs["vis_m"], "rh": obs["rh"], "pm25": obs["pm25"], "pm25_src": obs.get("pm25_src"),
             "dist_km": junction.get("station_km", STATION_KM_DEFAULT), "age_s": now - obs["ts"]}
 
 

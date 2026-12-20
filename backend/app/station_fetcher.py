@@ -2,7 +2,8 @@
 
 Source: Open-Meteo (public, no key). Values are the model analysis at the
 station coordinates, not an airport METAR; the provenance label stays 'live'
-only because it is current data. Swap in METAR/IMD for ground truth."""
+only because it is current data. Swap in METAR/IMD for ground truth.
+PM2.5: if OPENAQ_API_KEY is set, a fresh real sensor reading from OpenAQ replaces the model value."""
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
@@ -10,6 +11,8 @@ import time
 from importlib import resources
 
 import httpx
+
+from . import openaq
 
 WEATHER = "https://api.open-meteo.com/v1/forecast"
 AIR = "https://air-quality-api.open-meteo.com/v1/air-quality"
@@ -27,7 +30,18 @@ def fetch_station(client, st):
                                     "current": "visibility,relative_humidity_2m"}).json()["current"]
     a = client.get(AIR, params={"latitude": st["lat"], "longitude": st["lng"],
                                 "current": "pm2_5"}).json()["current"]
-    return {"vis_m": w.get("visibility"), "rh": w.get("relative_humidity_2m"), "pm25": a.get("pm2_5")}
+    obs = {"vis_m": w.get("visibility"), "rh": w.get("relative_humidity_2m"), "pm25": a.get("pm2_5"),
+           "pm25_src": "Open-Meteo model"}
+    key = os.getenv("OPENAQ_API_KEY")
+    if key:
+        try:
+            s = openaq.nearest_pm25(client, key, st["lat"], st["lng"], time.time())
+            if s:
+                obs["pm25"] = s["value"]
+                obs["pm25_src"] = f"OpenAQ sensor: {s['name']} ({s['km']} km)"
+        except Exception:        # OpenAQ down or rate-limited: keep the model value
+            pass
+    return obs
 
 
 def _fetch_safe(client, st):
@@ -50,7 +64,7 @@ def run(store, client=None, stations=None):
         now = time.time()
         for st, obs in results:
             if obs and obs["vis_m"] is not None:
-                store.put_station_obs(st["station_id"], obs["vis_m"], obs["rh"], obs["pm25"], now)
+                store.put_station_obs(st["station_id"], obs["vis_m"], obs["rh"], obs["pm25"], now, pm25_src=obs.get("pm25_src"))
                 written += 1
     finally:
         if own:

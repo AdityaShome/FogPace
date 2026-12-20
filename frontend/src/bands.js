@@ -6,4 +6,4 @@ export const BAND = {
   dense: { label: "Dense", color: "#ea580c" },
   very_dense: { label: "Very dense", color: "#dc2626" },
 };
-export const PROV = { live: "Live", estimate: "Estimate", simulated: "Simulated" };
+export const PROV = { live: "Live", estimate: "Estimate", simulated: "Sample" };

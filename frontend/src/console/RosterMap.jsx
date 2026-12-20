@@ -129,9 +129,12 @@ export default function RosterMap({ junctions, assignments, slots, officerNames,
 
   useEffect(() => {
     if (!playing) return;
-    const t = setInterval(() => setHour((h) => (h + 1) % 24), SPEEDS[speedIdx].ms);
+    // Step to the next hour that has a schedule, so playback never lands on an empty hour.
+    const hrs = slots.map(parseHour);
+    const next = (h) => { for (let i = 1; i <= 24; i++) { const c = (h + i) % 24; if (hrs.includes(c)) return c; } return (h + 1) % 24; };
+    const t = setInterval(() => setHour((h) => next(h)), SPEEDS[speedIdx].ms);
     return () => clearInterval(t);
-  }, [playing, speedIdx]);
+  }, [playing, speedIdx, slots]);
 
   const stepHour = (delta) => { setPlaying(false); setHour((h) => (h + delta + 24) % 24); };
   const applyPreset = (target) => { setPlaying(false); setHour(target); };

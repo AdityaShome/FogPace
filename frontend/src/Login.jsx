@@ -324,7 +324,7 @@ export default function Login({ onLogin, theme, onToggleTheme, onSwitchToSignup 
               fontSize: 13,
             }}
           >
-            simulated
+            sample data
           </span>
         </div>
       </section>

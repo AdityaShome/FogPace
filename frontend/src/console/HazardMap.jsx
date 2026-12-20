@@ -18,10 +18,10 @@ const LEGEND_TIERS = [
 ];
 
 function provenanceInfo(provenance) {
-  if (usingMock || provenance === "simulated") return { cls: "simulated", label: "SIMULATED" };
+  if (usingMock || provenance === "simulated") return { cls: "simulated", label: "SAMPLE" };
   if (provenance === "estimate") return { cls: "estimated", label: "ESTIMATED" };
   if (provenance === "live") return { cls: "live", label: "LIVE" };
-  return { cls: "simulated", label: "SIMULATED" };
+  return { cls: "simulated", label: "SAMPLE" };
 }
 
 // Real map (Leaflet + OpenStreetMap data). Each junction is a dot coloured by fog band,
@@ -153,7 +153,7 @@ export default function HazardMap({ junctions, selected, onSelect, updated }) {
             <input type="checkbox" checked={showRiders} onChange={(e) => setShowRiders(e.target.checked)} /> Show live riders
             {showRiders && (
               <b>
-                {" "}· {riders.length} shown ({riders.filter((r) => !r.simulated).length} real, {riders.filter((r) => r.simulated).length} simulated)
+                {" "}· {riders.length} shown ({riders.filter((r) => !r.simulated).length} real, {riders.filter((r) => r.simulated).length} sample)
               </b>
             )}
           </label>

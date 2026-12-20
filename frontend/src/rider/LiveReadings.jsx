@@ -66,10 +66,10 @@ export default function LiveReadings({ pos }) {
     <section className="card live-readings" aria-label="Live readings">
       <div className="section-head">
         <h2>Live readings</h2>
-        <span className="prov">{latest ? (sim ? "Simulated" : latest.provenance === "live" ? "Live" : "Estimate") : "Loading…"}</span>
+        <span className="prov">{latest ? (sim ? "Sample" : latest.provenance === "live" ? "Live" : "Estimate") : "Loading…"}</span>
       </div>
       {err && <p className="error">{err}</p>}
-      {latest && <p className="meta" style={{ marginTop: 0 }}>Nearest junction: <b>{latest.junction}</b> · a new reading every {POLL_MS / 1000} s{sim ? " (demo: values are simulated)" : ""}</p>}
+      {latest && <p className="meta" style={{ marginTop: 0 }}>Nearest junction: <b>{latest.junction}</b> · a new reading every {POLL_MS / 1000} s{sim ? " (sample values)" : ""}{latest.pm25_source ? ` · PM2.5 from ${latest.pm25_source}` : ""}</p>}
       <div className="lr-log" role="log" aria-live="off">
         <table>
           <thead><tr><th>Time</th><th>Fog</th><th>Visibility</th><th>PM2.5</th><th>AQI</th></tr></thead>

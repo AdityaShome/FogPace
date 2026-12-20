@@ -475,3 +475,58 @@ def test_same_rider_repeat_reports_do_not_inflate_count(client):
     assert j3["reports"] == 1 and j3["band"] == "none"
     assert len(c.get("/rider/reports", headers=RIDER).json()) == 1
     assert "r1" not in str(store.reports)
+
+
+def _police(sub):
+    return {"Authorization": f"Bearer {dev_token('police', sub=sub)}"}
+
+
+def test_officer_profile_signup_and_my_shift(client):
+    c, store = client
+    a, b = _police("officer-a"), _police("officer-b")
+    m0 = c.get("/me", headers=a).json()
+    assert m0["linked"] is False and m0["officer"] is None and "respiratory" in m0["conditions"]
+    assert c.get("/me/shift", headers=a).status_code == 404
+    assert c.get("/me", headers=RIDER).status_code == 403
+    me = c.post("/me/profile", headers=a, json={"name": "Asha Rao", "age": 29, "skill": 0.9}).json()
+    oid = me["officer"]["id"]
+    assert me["linked"] and me["officer"]["name"] == "Asha Rao" and "user" not in me["officer"]
+    assert "user" not in str(c.get("/officers", headers=a).json())            # account id hash never leaves the server
+    assert c.post("/me/profile", headers=a, json={"name": "Asha R."}).json()["officer"]["id"] == oid   # update, not a duplicate
+    assert c.get("/me/shift", headers=a).json()["shifts"] == []                # no roster yet
+    ids = [o["id"] for o in store.list_officers()]
+    r = c.post("/roster", headers=a, json={"slots": ["06:00", "07:00", "23:00"], "officer_ids": ids}).json()
+    s = c.get("/me/shift", headers=a).json()
+    assert s["roster_id"] == r["roster_id"] and s["officer"]["id"] == oid
+    rows = r["assignments"] or r["partial_assignments"]
+    want = sorted(x["slot"] for x in rows if x["officer_id"] == oid)
+    assert [x["slot"] for x in s["shifts"]] == want
+    assert all(x["junction"] and x["lat"] and x["state"] in ("now", "next", "later", "earlier") for x in s["shifts"])
+    assert sum(x["state"] == "next" for x in s["shifts"]) <= 1
+    free = next(o["id"] for o in store.list_officers() if not o.get("user"))
+    got = c.post("/me/profile", headers=b, json={"name": "Ravi", "officer_id": free}).json()["officer"]
+    assert got["id"] == free
+    assert c.post("/me/profile", headers=_police("officer-c"), json={"name": "X", "officer_id": free}).status_code == 400
+    assert c.post("/me/profile", headers=a, json={"name": ""}).status_code == 400
+
+
+def test_officer_profile_details_are_private_and_set_tier(client):
+    c, store = client
+    a, b = _police("officer-a"), _police("officer-b")
+    body = {"name": "Asha Rao", "police_id": "KA-1234", "station": "Hebbal Traffic PS", "lat": 13.0358, "lng": 77.597,
+            "conditions": ["respiratory"], "note": "Inhaler", "age": 31, "skill": 0.8}
+    o = c.post("/me/profile", headers=a, json=body).json()["officer"]
+    assert o["police_id"] == "KA-1234" and o["home"] == {"lat": 13.0358, "lng": 77.597} and o["station"] == "Hebbal Traffic PS"
+    assert o["conditions"] == ["respiratory"] and o["tier"] == "sensitive"          # standard -> sensitive
+    # health details never reach other officers or the roster list
+    listing = str(c.get("/officers", headers=b).json())
+    assert "respiratory" not in listing and "Inhaler" not in listing and "KA-1234" not in listing
+    assert c.get("/me", headers=a).json()["officer"]["health_note"] == "Inhaler"
+    assert c.get("/me/shift", headers=a).json()["home"] == {"lat": 13.0358, "lng": 77.597}
+    # a stricter chosen tier is never lowered
+    r = c.post("/me/profile", headers=a, json={**body, "tier": "restricted"}).json()["officer"]
+    assert r["tier"] == "restricted" and r["id"] == o["id"]
+    # bad input
+    assert c.post("/me/profile", headers=b, json={"name": "X", "conditions": ["nope"]}).status_code == 400
+    assert c.post("/me/profile", headers=b, json={"name": "X", "lat": 12.9}).status_code == 400
+    assert c.post("/me/profile", headers=b, json={"name": "X", "police_id": "<script>"}).status_code == 400

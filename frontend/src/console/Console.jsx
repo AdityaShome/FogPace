@@ -1,3 +1,4 @@
+import MyShift from "./MyShift";
 import { useCallback, useEffect, useState } from "react";
 import { api, usingMock } from "../api";
 import { BAND } from "../bands";
@@ -17,8 +18,8 @@ export default function Console() {
   useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [load]);
   const worst = [...junctions].sort((a, b) => b.hazard - a.hazard)[0];
   const provKey = usingMock ? "simulated" : junctions[0]?.provenance === "live" ? "live" : junctions[0]?.provenance === "estimate" ? "estimated" : junctions[0]?.provenance ? "simulated" : null;
-  const provLabel = provKey === "live" ? "LIVE" : provKey === "estimated" ? "ESTIMATED" : provKey === "simulated" ? "SIMULATED" : null;
-  const tabs = [["map", "Hazard map"], ["roster", "Roster"], ["india", "India"], ["alerts", `Alerts${pending ? ` (${pending})` : ""}`]];
+  const provLabel = provKey === "live" ? "LIVE" : provKey === "estimated" ? "ESTIMATED" : provKey === "simulated" ? "SAMPLE" : null;
+  const tabs = [["map", "Hazard map"], ["roster", "Roster"], ["shift", "My shift"], ["india", "India"], ["alerts", `Alerts${pending ? ` (${pending})` : ""}`]];
   return (
     <div className="console">
       <nav className="tabs" role="tablist">
@@ -34,6 +35,7 @@ export default function Console() {
       {err && <div className="error" role="alert">{err}</div>}
       {tab === "map" && <HazardMap junctions={junctions} selected={selected} onSelect={setSelected} updated={updated} />}
       <div hidden={tab !== "roster"}><RosterPanel junctions={junctions} active={tab === "roster"} /></div>
+      {tab === "shift" && <MyShift active />}
       {tab === "india" && <IndiaMap />}
       <div hidden={tab !== "alerts"}><AlertsPanel junctions={junctions} onChange={setPending} /></div>
       <p className="privacy">The control room sees junction-level aggregates only, never rider IDs or trails.</p>

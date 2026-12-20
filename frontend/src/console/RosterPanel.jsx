@@ -11,8 +11,8 @@ const slotList = (start, n) => Array.from({ length: n }, (_, i) => `${String((st
 export default function RosterPanel({ junctions: bengaluru, active = true }) {
   const [officers, setOfficers] = useState([]);
   const [picked, setPicked] = useState(new Set());
-  const [start, setStart] = useState(22);
-  const [count, setCount] = useState(4);
+  const [start, setStart] = useState(0);
+  const [count, setCount] = useState(24);
   const [weights, setWeights] = useState(Object.fromEntries(WEIGHTS.map(([k, , d]) => [k, d])));
   const [tiers, setTiers] = useState({});
   const [ow, setOw] = useState({});                 // request-only per-officer overrides: {id: weights | null}
@@ -52,7 +52,18 @@ export default function RosterPanel({ junctions: bengaluru, active = true }) {
   }, [city, start]); // eslint-disable-line
   function pickCity(id) { setCity(id); setRes(null); setPrev(null); setErr(""); if (id === "bengaluru") setCityJ([]); }
 
-  useEffect(() => { api.officers().then((o) => { setOfficers(o); setPicked(new Set(o.map((x) => x.id))); }).catch((e) => setErr(e.message)); }, []);
+  // Load the officer list when the tab opens. Officers who signed up since last time (My shift) are added and ticked;
+  // ticks you changed are kept.
+  const knownIds = useRef(new Set());
+  useEffect(() => {
+    if (!active) return;
+    api.officers().then((o) => {
+      setOfficers(o);
+      const fresh = o.map((x) => x.id).filter((id) => !knownIds.current.has(id));
+      fresh.forEach((id) => knownIds.current.add(id));
+      setPicked((prev) => new Set([...prev, ...fresh]));
+    }).catch((e) => setErr(e.message));
+  }, [active]);
   const oName = useMemo(() => Object.fromEntries(officers.map((o) => [o.id, o.name])), [officers]);
   const jName = useMemo(() => Object.fromEntries(junctions.map((j) => [j.id, j.name])), [junctions]);
   const slots = slotList(start, count);
@@ -132,16 +143,16 @@ export default function RosterPanel({ junctions: bengaluru, active = true }) {
         <label className="citypick">City
           <select value={city} onChange={(e) => pickCity(e.target.value)} aria-label="City for the roster">
             <option value="bengaluru">Bengaluru (live data)</option>
-            {cities.length > 0 && <optgroup label="Other cities (simulated)">
+            {cities.length > 0 && <optgroup label="Other cities (sample data)">
               {cities.map((c) => <option key={c.id} value={c.id}>{c.name}, {c.state}</option>)}
             </optgroup>}
           </select>
         </label>
-        {city !== "bengaluru" && <p className="hint">{junctions[0]?.provenance === "live" ? "Live weather (Open-Meteo)" : "Simulated fog"} for this city. Same officers; posts are its {junctions.length || "top"} busiest junctions.</p>}
+        {city !== "bengaluru" && <p className="hint">{junctions[0]?.provenance === "live" ? "Live weather (Open-Meteo)" : "Sample fog"} for this city. Same officers; posts are its {junctions.length || "top"} busiest junctions.</p>}
         <h3>Shift</h3>
         <div className="inline">
           <label>Start hour<input type="number" min="0" max="23" value={start} onChange={(e) => setStart(Math.max(0, Math.min(23, +e.target.value)))} /></label>
-          <label>Hourly slots<input type="number" min="1" max="12" value={count} onChange={(e) => setCount(Math.max(1, Math.min(12, +e.target.value)))} /></label>
+          <label>Hourly slots (24 = full day)<input type="number" min="1" max="24" value={count} onChange={(e) => setCount(Math.max(1, Math.min(24, +e.target.value)))} /></label>
         </div>
         <h3>What-if weights</h3>
         {WEIGHTS.map(([k, label]) => (
@@ -242,7 +253,7 @@ export default function RosterPanel({ junctions: bengaluru, active = true }) {
             {unused.length > 0 && ` (${unused.length} in reserve: ${blockedUnused ? `${blockedUnused} restricted/low-skill for foggy posts, ` : ""}${unused.length - blockedUnused} rested with higher prior exposure / surplus capacity)`}.
           </p>
           <button onClick={() => download("fogpace-roster.csv", rosterToCsv(res.assignments, jName, oName))}>Export CSV</button>
-          <p className="hint">Advisory only. Hazard values: {junctions[0]?.provenance === "simulated" ? "simulated" : "from the live fusion map"}.</p>
+          <p className="hint">Advisory only. Hazard values: {junctions[0]?.provenance === "simulated" ? "sample" : "from the live fusion map"}.</p>
         </>)}
       </div>
     </div>

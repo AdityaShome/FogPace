@@ -288,9 +288,34 @@ export default function RiderApp() {
               </>
             )}
             {advice && (
-              <p className="meta">
-                Nearest junction: <strong>{nearestJunctionName}</strong> ({advice.junction_id})
-              </p>
+              <>
+                <p className="meta">
+                  Nearest junction: <strong>{nearestJunctionName}</strong> ({advice.junction_id})
+                </p>
+                {advice.band && advice.band !== "none" && (
+                  <div className={`fog-guidance ${advice.band === "very_dense" || advice.band === "dense" ? "severe" : "moderate"}`}>
+                    <strong>
+                      {advice.band === "very_dense"
+                        ? "Dense fog safety guidance (visibility under 50 m)"
+                        : advice.band === "dense"
+                          ? "Dense fog safety guidance"
+                          : "Fog safety guidance"}
+                    </strong>
+                    <p>
+                      {advice.band === "very_dense"
+                        ? "Pull over safely off the carriageway, switch on your hazard lights, and wait until visibility improves before riding."
+                        : advice.band === "dense"
+                          ? `Reduce your speed to ${advice.safe_pace_kmh ? `${advice.safe_pace_kmh} km/h` : "a safe pace (40 km/h or lower)"}, use low-beam headlights, and double your following distance.`
+                          : `Maintain ${advice.safe_pace_kmh ? `a pace of ${advice.safe_pace_kmh} km/h or lower` : "a cautious pace"}, use low-beam headlights, and watch for slower vehicles ahead.`}
+                    </p>
+                    {advice.provenance !== "live" && (
+                      <small>
+                        Based on {PROV[advice.provenance]?.toLowerCase() || "simulated"} conditions — not a confirmed live road measurement.
+                      </small>
+                    )}
+                  </div>
+                )}
+              </>
             )}
           </section>
 

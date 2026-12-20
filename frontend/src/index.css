@@ -504,3 +504,282 @@ td.heat.gap span { color: #b91c1c; letter-spacing: .06em; font-size: .8rem; }
 .ofc { cursor: pointer; }
 .selbar { margin: 0; padding: 8px 14px; background: #eff6ff; border-bottom: 1px solid var(--line); font-size: .9rem; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .selbar button { margin-left: auto; padding: 4px 12px; min-height: 0; }
+
+/* Header actions & ThemeToggle */
+.top-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.top-actions button { min-height: 36px; padding: 6px 12px; }
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  font-size: .84rem;
+  font-weight: 600;
+}
+
+/* Rider dense fog safety guidance */
+.fog-guidance {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #fde68a;
+  background: rgba(255, 251, 235, 0.85);
+  color: #78350f;
+}
+.fog-guidance.severe {
+  border-color: #fecaca;
+  background: rgba(254, 242, 242, 0.9);
+  color: #991b1b;
+}
+.fog-guidance strong { display: block; font-size: .88rem; margin-bottom: 4px; }
+.fog-guidance p { margin: 0 0 4px; font-size: .88rem; line-height: 1.45; color: inherit; }
+.fog-guidance small { display: block; font-size: .78rem; color: inherit; opacity: .85; }
+
+/* Police 24-hour interactive timeline */
+.timeline-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 16px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.timeline-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.timeline-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.timeline-controls .play,
+.timeline-controls .tl-step {
+  min-height: 34px;
+  padding: 4px 12px;
+  font-size: .84rem;
+  font-weight: 600;
+}
+.timeline-controls .seg button { min-height: 32px; padding: 4px 9px; font-size: .8rem; }
+.timeline-readout {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.timeline-time {
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  color: var(--accent);
+}
+.timeline-presets {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.timeline-presets button {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: .8rem;
+  font-weight: 600;
+}
+.timeline-slider-wrap {
+  position: relative;
+  padding-bottom: 20px;
+}
+.timeline-ticks {
+  position: relative;
+  height: 16px;
+  margin-top: 2px;
+  font-size: .72rem;
+  color: var(--mute);
+}
+.timeline-ticks span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.timeline-ticks span:first-child { transform: translateX(0); }
+.timeline-ticks span:last-child { transform: translateX(-100%); }
+.timeline-events {
+  position: relative;
+  height: 0;
+}
+.tl-event {
+  position: absolute;
+  top: -32px;
+  width: 10px;
+  height: 10px;
+  min-height: 10px;
+  padding: 0;
+  border-radius: 50%;
+  transform: translateX(-50%);
+  background: #f59e0b;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+.tl-event.active {
+  background: var(--accent);
+  transform: translateX(-50%) scale(1.25);
+}
+
+/* Global Dark Mode */
+[data-theme="dark"] {
+  --bg: #0b1118;
+  --surface: rgba(19, 28, 38, 0.86);
+  --surface2: rgba(26, 37, 50, 0.94);
+  --line: #263444;
+  --ink: #e8eef4;
+  --mute: #94a3b8;
+  --accent: #3b82f6;
+  --good: #3ddc97;
+  --bad: #ff4d6d;
+  color-scheme: dark;
+}
+[data-theme="dark"] body {
+  background: radial-gradient(1200px 500px at 50% -10%, #17283a 0%, #0b1118 60%) fixed;
+  color: var(--ink);
+}
+[data-theme="dark"] h3 { color: #60a5fa; }
+[data-theme="dark"] label { color: #cbd5e1; }
+[data-theme="dark"] button {
+  background: #1a2532;
+  border-color: #2c3d50;
+  color: var(--ink);
+}
+[data-theme="dark"] button:hover:not(:disabled) {
+  background: #233346;
+  border-color: #60a5fa;
+}
+[data-theme="dark"] button.primary {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+[data-theme="dark"] button.primary:hover:not(:disabled) {
+  background: #3b82f6;
+  border-color: #3b82f6;
+}
+[data-theme="dark"] input[type=number],
+[data-theme="dark"] input[type=email],
+[data-theme="dark"] input[type=password],
+[data-theme="dark"] input[type=search],
+[data-theme="dark"] select {
+  background: #0b1118;
+  border-color: #334155;
+  color: var(--ink);
+}
+[data-theme="dark"] .panel,
+[data-theme="dark"] .card,
+[data-theme="dark"] .detail,
+[data-theme="dark"] .alert,
+[data-theme="dark"] .stat,
+[data-theme="dark"] .kpi,
+[data-theme="dark"] .tabs {
+  background: var(--surface);
+  border-color: #263444;
+  box-shadow: 0 18px 36px -24px rgba(0, 0, 0, 0.75);
+}
+[data-theme="dark"] .top {
+  background: rgba(13, 20, 28, 0.88);
+  border-bottom-color: #263444;
+}
+[data-theme="dark"] .role {
+  background: rgba(30, 58, 138, 0.35);
+  border-color: rgba(96, 165, 250, 0.4);
+  color: #93c5fd;
+}
+[data-theme="dark"] .mark i:nth-child(1) { background: #64748b; }
+[data-theme="dark"] .mark i:nth-child(2) { background: #60a5fa; }
+[data-theme="dark"] .mark i:nth-child(3) { background: #475569; }
+[data-theme="dark"] .advice {
+  background: radial-gradient(420px 220px at 50% 0%, color-mix(in srgb, var(--c) 24%, transparent), #131c26 75%);
+}
+[data-theme="dark"] .advice p { color: #cbd5e1; }
+[data-theme="dark"] .dev { background: rgba(19, 28, 38, 0.5); border-color: #334155; }
+[data-theme="dark"] .stat-mini,
+[data-theme="dark"] .junction-item,
+[data-theme="dark"] .report-item {
+  background: rgba(11, 17, 24, 0.65);
+  border-color: #263444;
+}
+[data-theme="dark"] .junction-item.nearest {
+  background: rgba(30, 58, 138, 0.28);
+  border-color: #60a5fa;
+}
+[data-theme="dark"] .empty-state {
+  background: rgba(11, 17, 24, 0.45);
+  border-color: #334155;
+}
+[data-theme="dark"] .confirm-box {
+  background: rgba(6, 78, 59, 0.35);
+  border-color: rgba(52, 211, 153, 0.4);
+  color: #6ee7b7;
+}
+[data-theme="dark"] .fog-guidance {
+  background: rgba(120, 53, 15, 0.28);
+  border-color: rgba(251, 191, 36, 0.4);
+  color: #fde68a;
+}
+[data-theme="dark"] .fog-guidance.severe {
+  background: rgba(127, 29, 29, 0.32);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+}
+[data-theme="dark"] .error { background: #3a1620; color: #ffb4c0; border-color: #6e2536; }
+[data-theme="dark"] .banner { background: #3a2f12; color: #ffd98a; border-color: #6b5520; }
+[data-theme="dark"] .prov { background: rgba(30, 58, 138, 0.35); border-color: #3b82f6; color: #bfdbfe; }
+[data-theme="dark"] .demo-tag { background: rgba(30, 58, 138, 0.35); border-color: #3b82f6; color: #93c5fd; }
+[data-theme="dark"] .advisory-badge.proceed { background: rgba(6, 78, 59, 0.4); border-color: #10b981; color: #6ee7b7; }
+[data-theme="dark"] .advisory-badge.caution { background: rgba(120, 53, 15, 0.4); border-color: #f59e0b; color: #fde68a; }
+[data-theme="dark"] .advisory-badge.hold { background: rgba(127, 29, 29, 0.45); border-color: #ef4444; color: #fecaca; }
+[data-theme="dark"] .sync-pill.synced { background: rgba(6, 78, 59, 0.4); border-color: #10b981; color: #6ee7b7; }
+[data-theme="dark"] .sync-pill.pending { background: rgba(120, 53, 15, 0.4); border-color: #f59e0b; color: #fde68a; }
+[data-theme="dark"] .prov-badge.live { background: rgba(6, 78, 59, 0.4); border-color: #10b981; color: #6ee7b7; }
+[data-theme="dark"] .prov-badge.estimated { background: rgba(120, 53, 15, 0.4); border-color: #f59e0b; color: #fde68a; }
+[data-theme="dark"] .prov-badge.simulated { background: rgba(30, 58, 138, 0.4); border-color: #3b82f6; color: #93c5fd; }
+[data-theme="dark"] .tabs button { color: #cbd5e1; }
+[data-theme="dark"] .tabs button:hover:not(:disabled) { background: #1a2532; color: #ffffff; }
+[data-theme="dark"] .tabs button.on { background: #2563eb; color: #ffffff; }
+[data-theme="dark"] .rank:hover:not(:disabled) { background: #1a2532; border-color: #334155; }
+[data-theme="dark"] .rank.on { background: #1e293b; border-color: #60a5fa; box-shadow: 0 0 0 1px #60a5fa; }
+[data-theme="dark"] .hbar,
+[data-theme="dark"] .bar { background: #0b1118; }
+[data-theme="dark"] .officers,
+[data-theme="dark"] .tablewrap { background: #0f1722; border-color: #263444; }
+[data-theme="dark"] thead th { background: #1a2532; color: #cbd5e1; }
+[data-theme="dark"] tbody th { background: #131c26; color: var(--ink); }
+[data-theme="dark"] td.heat { background: color-mix(in srgb, var(--c) 18%, #131c26); }
+[data-theme="dark"] td.heat.gap { background: repeating-linear-gradient(45deg, #3a1620, #3a1620 8px, #2a1018 8px, #2a1018 16px); }
+[data-theme="dark"] td.heat.gap span { color: #ff8fa3; }
+[data-theme="dark"] .swap .out { background: #3a1620; color: #ffb4c0; border-color: #6e2536; }
+[data-theme="dark"] .swap .in { background: #123325; color: #8ff0c4; border-color: #1e6045; }
+[data-theme="dark"] .chip { background: #1a2532; border-color: #334155; color: #cbd5e1; }
+[data-theme="dark"] .kind { background: rgba(30, 58, 138, 0.35); border-color: #3b82f6; color: #93c5fd; }
+[data-theme="dark"] .note { background: rgba(30, 58, 138, 0.2); border-color: #334155; }
+[data-theme="dark"] .linkbtn { color: #60a5fa; }
+[data-theme="dark"] .linkbtn:hover:not(:disabled) { color: #93c5fd; }
+[data-theme="dark"] .livemap { background: #0a1017; }
+[data-theme="dark"] .livemap .leaflet-tile-pane { filter: invert(1) hue-rotate(200deg) brightness(.85) contrast(.9) saturate(.7); }
+[data-theme="dark"] .leaflet-tooltip,
+[data-theme="dark"] .leaflet-tooltip.rostertip {
+  background: #131c26;
+  color: #e8eef4;
+  border-color: #263444;
+}
+[data-theme="dark"] .leaflet-tooltip-top:before { border-top-color: #263444; }
+[data-theme="dark"] .leaflet-tooltip-right.rostertip:before { border-right-color: #263444; }
+[data-theme="dark"] .leaflet-control-attribution { background: rgba(13, 20, 28, 0.85) !important; color: #94a3b8 !important; }
+[data-theme="dark"] .leaflet-control-attribution a { color: #60a5fa !important; }
+[data-theme="dark"] .maplibregl-popup-content { background: #131c26; color: #e8eef4; border: 1px solid #263444; }
+[data-theme="dark"] .toast { background: #e8eef4; color: #0b1118; }

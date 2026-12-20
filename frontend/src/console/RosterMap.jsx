@@ -7,12 +7,23 @@ import { syncLeafletHeat } from "./heatLayer";
 const colorOf = (h) => (h >= 0.8 ? "#dc2626" : h >= 0.6 ? "#ea580c" : h >= 0.4 ? "#d97706" : h >= 0.2 ? "#65a30d" : "#16a34a");
 const RosterMap3D = lazy(() => import("./RosterMap3D"));
 const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const fmtHour = (h) => `${String(h).padStart(2, "0")}:00`;
+const parseHour = (s) => Number.parseInt(String(s).split(":")[0], 10);
 
-// Roster on a map, one hourly timestamp at a time: each junction shows the officer
-// posted there and the hazard expected at that hour. Step with the chips or press Play.
+const SPEEDS = [
+  { label: "1x", ms: 1600 },
+  { label: "2x", ms: 800 },
+  { label: "4x", ms: 400 },
+];
+
+// Roster on a map, controlled by a 24-hour timeline: each junction shows the officer posted
+// there and the hazard expected at that hour. Press Play, step, or drag the slider.
 export default function RosterMap({ junctions, assignments, slots, officerNames, focusOfficer = null, active = true }) {
-  const [i, setI] = useState(0);
+  const initialHour = useMemo(() => (slots.length ? parseHour(slots[0]) : 22), [slots]);
+  const [hour, setHour] = useState(initialHour);
   const [playing, setPlaying] = useState(false);
+  const [speedIdx, setSpeedIdx] = useState(0);
+  useEffect(() => { setHour(initialHour); }, [initialHour]);
   const [view3d, setView3d] = useState(false);
   const [heatOn, setHeatOn] = useState(true);
   const heatRef = useRef(null);
@@ -24,19 +35,49 @@ export default function RosterMap({ junctions, assignments, slots, officerNames,
   const setSel = setChosen;
   const pick = (id) => setChosen(sel === id ? null : id);
   const el = useRef(null), map = useRef(null), layer = useRef(null), fitted = useRef(false);
-  const idx = Math.min(i, slots.length - 1);
-  const slot = slots[idx];
+  const slot = fmtHour(hour);
+  const slotSet = useMemo(() => new Set(slots), [slots]);
+  const hasSlot = slotSet.has(slot);
+  const firstHour = slots.length ? parseHour(slots[0]) : hour;
 
   // Rows for this hour. "changed" = a different officer than the hour before.
   const rows = useMemo(() => {
-    const prev = idx > 0 ? slots[idx - 1] : null;
+    const prev = fmtHour((hour + 23) % 24);
+    const hasPrev = slotSet.has(prev);
     return junctions.flatMap((j) => {
       const a = assignments.find((x) => x.slot === slot && x.junction_id === j.id);
       if (!a) return [];
-      const p = prev && assignments.find((x) => x.slot === prev && x.junction_id === j.id);
+      const p = hasPrev && assignments.find((x) => x.slot === prev && x.junction_id === j.id);
       return [{ j, a, changed: !!p && p.officer_id !== a.officer_id }];
     });
-  }, [junctions, assignments, slots, slot, idx]);
+  }, [junctions, assignments, slotSet, slot, hour]);
+
+  // Event markers: hours in the shift where officer deployments or hazard bands change vs previous slot
+  const eventHours = useMemo(() => {
+    const markers = new Map();
+    for (let idx = 0; idx < slots.length; idx++) {
+      const s = slots[idx];
+      const h = parseHour(s);
+      const cur = assignments.filter((x) => x.slot === s);
+      if (idx === 0) {
+        if (cur.length) markers.set(h, "Shift starts");
+        continue;
+      }
+      const prev = assignments.filter((x) => x.slot === slots[idx - 1]);
+      const changedOfficer = cur.some((c) => {
+        const q = prev.find((x) => x.junction_id === c.junction_id);
+        return q && q.officer_id !== c.officer_id;
+      });
+      const changedHazard = cur.some((c) => {
+        const q = prev.find((x) => x.junction_id === c.junction_id);
+        return q && Math.abs((q.hazard ?? 0) - (c.hazard ?? 0)) >= 0.15;
+      });
+      if (changedOfficer || changedHazard) {
+        markers.set(h, changedOfficer && changedHazard ? "Deployment & hazard change" : changedOfficer ? "Officer rotation" : "Hazard shift");
+      }
+    }
+    return markers;
+  }, [slots, assignments]);
   const changedN = rows.filter((r) => r.changed).length;
   const gaps = rows.filter((r) => r.a.officer_id == null).length;
   const avg = rows.length ? rows.reduce((t, r) => t + r.a.hazard, 0) / rows.length : 0;
@@ -81,25 +122,108 @@ export default function RosterMap({ junctions, assignments, slots, officerNames,
   }, [active, view3d]);
 
   useEffect(() => {
+    if (!active) return;
+    const t = setTimeout(() => { map.current?.invalidateSize(); window.dispatchEvent(new Event("resize")); }, 0);
+    return () => clearTimeout(t);
+  }, [active, view3d]);
+
+  useEffect(() => {
     if (!playing) return;
-    const t = setInterval(() => setI((n) => (n + 1) % slots.length), 1600);
+    const t = setInterval(() => setHour((h) => (h + 1) % 24), SPEEDS[speedIdx].ms);
     return () => clearInterval(t);
-  }, [playing, slots.length]);
+  }, [playing, speedIdx]);
+
+  const stepHour = (delta) => { setPlaying(false); setHour((h) => (h + delta + 24) % 24); };
+  const applyPreset = (target) => { setPlaying(false); setHour(target); };
+  const activeCount = hasSlot ? assignments.filter((x) => x.slot === slot && x.officer_id != null).length : 0;
 
   return (
     <div className="rostermap panel">
-      <div className="slotbar">
-        <button className="play" onClick={() => setPlaying((p) => !p)} aria-pressed={playing}>{playing ? "Pause" : "Play"}</button>
-        <div className="chips" role="tablist" aria-label="Roster hour">
-          {slots.map((s, n) => <button key={s} role="tab" aria-selected={n === i} className={n === i ? "on" : ""} onClick={() => { setPlaying(false); setI(n); }}>{s}</button>)}
+      <div className="timeline-bar">
+        <div className="timeline-top">
+          <div className="timeline-controls">
+            <button type="button" className="play" onClick={() => setPlaying((p) => !p)} aria-pressed={playing}>
+              {playing ? "Pause" : "Play"}
+            </button>
+            <button type="button" className="tl-step" onClick={() => stepHour(-1)} aria-label="Previous hour">
+              −1h
+            </button>
+            <button type="button" className="tl-step" onClick={() => stepHour(1)} aria-label="Next hour">
+              +1h
+            </button>
+            <div className="seg" role="group" aria-label="Playback speed">
+              {SPEEDS.map((s, idx) => (
+                <button
+                  key={s.label}
+                  type="button"
+                  className={speedIdx === idx ? "on" : ""}
+                  aria-pressed={speedIdx === idx}
+                  onClick={() => setSpeedIdx(idx)}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+            <div className="seg" role="group" aria-label="Dimension">
+              <button type="button" className={!view3d ? "on" : ""} aria-pressed={!view3d} onClick={() => setView3d(false)}>2D</button>
+              <button type="button" className={view3d ? "on" : ""} aria-pressed={view3d} onClick={() => setView3d(true)}>3D</button>
+            </div>
+          </div>
+
+          <div className="timeline-readout" aria-live="polite">
+            <strong className="timeline-time">{slot}</strong>
+            <span className="hint">
+              {hasSlot
+                ? `${activeCount} officer${activeCount === 1 ? "" : "s"} posted`
+                : `No shift scheduled (${slots[0]}–${slots[slots.length - 1]})`}
+            </span>
+          </div>
+
+          <div className="timeline-presets" role="group" aria-label="Time presets">
+            <button type="button" onClick={() => applyPreset(new Date().getHours())}>Now</button>
+            <button type="button" onClick={() => applyPreset(8)}>Morning</button>
+            <button type="button" onClick={() => applyPreset(18)}>Evening</button>
+            <button type="button" onClick={() => applyPreset(22)}>Night</button>
+          </div>
         </div>
-        <div className="seg" role="group" aria-label="Dimension">
-          <button type="button" className={!view3d ? "on" : ""} aria-pressed={!view3d} onClick={() => setView3d(false)}>2D</button>
-          <button type="button" className={view3d ? "on" : ""} aria-pressed={view3d} onClick={() => setView3d(true)}>3D</button>
+
+        <div className="timeline-slider-wrap">
+          <input
+            type="range"
+            min="0"
+            max="23"
+            step="1"
+            value={hour}
+            aria-label="Select hour on 24-hour timeline"
+            onChange={(e) => {
+              setPlaying(false);
+              setHour(Number(e.target.value));
+            }}
+          />
+          <div className="timeline-ticks" aria-hidden="true">
+            {[0, 4, 8, 12, 16, 20, 23].map((h) => (
+              <span key={h} style={{ left: `${(h / 23) * 100}%` }}>{fmtHour(h)}</span>
+            ))}
+          </div>
+          {eventHours.size > 0 && (
+            <div className="timeline-events" aria-label="Shift event markers">
+              {[...eventHours.entries()].map(([h, title]) => (
+                <button
+                  key={h}
+                  type="button"
+                  className={`tl-event ${h === hour ? "active" : ""}`}
+                  style={{ left: `${(h / 23) * 100}%` }}
+                  title={`${fmtHour(h)}: ${title}`}
+                  aria-label={`${fmtHour(h)}: ${title}`}
+                  onClick={() => applyPreset(h)}
+                />
+              ))}
+            </div>
+          )}
         </div>
       </div>
       <p className="slotsum" aria-live="polite">
-        <b>{slot}</b> · {changedN > 0 ? <><span className="chg">{changedN}</span> of {rows.length} posts changed officer</> : idx === 0 ? "first hour" : "no change from the hour before"}
+        <b>{slot}</b> · {!hasSlot ? "no shift scheduled" : changedN > 0 ? <><span className="chg">{changedN}</span> of {rows.length} posts changed officer</> : hour === firstHour ? "first hour" : "no change from the hour before"}
         {" "}· average hazard <b>{avg.toFixed(2)}</b>{gaps > 0 && <> · <b style={{ color: "#dc2626" }}>{gaps} unstaffed</b></>}
         <span className="hint"> Blue ring = new officer this hour. Label = officer number. Click an officer to follow them.</span>
       </p>

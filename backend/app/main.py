@@ -14,15 +14,36 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from fogpace_core import fuse_rider, nudge, roster as core_roster, safe_pace
 from fogpace_core import band_to_vis_m, zones
 
-from . import live, service, zones_api
+from . import fogvision, live, readings, service, zones_api
 from .auth import require
-from .store import make_store
+from .store import ROAD_HAZARDS, make_store, voter_key
 
 app = FastAPI(title="FogPace API", version="0.1.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 store = make_store()
 app.include_router(zones_api.router)
 app.include_router(live.router)
+
+
+@app.on_event("startup")
+def start_live_stations():
+    """FOGPACE_LIVE_STATIONS=1: pull real Open-Meteo observations now and every 15 min (local runs).
+    On AWS the EventBridge-scheduled station fetcher does this instead."""
+    import os
+    if os.getenv("FOGPACE_LIVE_STATIONS") != "1":
+        return
+    import threading
+    from . import station_fetcher
+
+    def loop():
+        while True:
+            try:
+                station_fetcher.run(store)
+                service.run_fusion(store)
+            except Exception as e:      # keep the loop alive through network blips
+                print("station fetch failed:", e)
+            time.sleep(15 * 60)
+    threading.Thread(target=loop, daemon=True).start()
 SPEED_STOPPED_KMH = 5.0
 
 
@@ -52,12 +73,20 @@ async def val_err(_, exc):
     return JSONResponse({"error": "bad_request", "message": str(exc.errors()[0]["msg"])}, status_code=400)
 
 
+HAZARDS = ("fog", "smog", "rain", "dust", "slippery", "waterlogging")
+
+
 class ReportIn(BaseModel):
     lat: float = Field(ge=-90, le=90)
     lng: float = Field(ge=-180, le=180)
     vis_class: Literal["clear", "lt200", "lt50"]
     speed_kmh: float = Field(ge=0)
+    hazard: Literal["fog", "smog", "rain", "dust", "slippery", "waterlogging"] = "fog"
     ts: Optional[str] = None
+
+
+class VoteIn(BaseModel):
+    vote: Literal["confirm", "dispute"]
 
 
 class RosterIn(BaseModel):
@@ -118,26 +147,106 @@ def post_report(r: ReportIn, claims=Depends(require("rider"))):
     if r.speed_kmh > SPEED_STOPPED_KMH:  # server-side check of the 'only when stopped' rule
         raise HTTPException(400, "Reports are accepted only when stopped")
     j = service.nearest_junction(store, r.lat, r.lng)
+    vis = "clear" if r.hazard in ROAD_HAZARDS else r.vis_class     # road hazards say nothing about visibility
     rhash = _reporter_hash(claims, j["junction_id"])
-    rid, exp = store.put_report(j["junction_id"], r.vis_class, lat=coarse(r.lat), lng=coarse(r.lng), reporter_hash=rhash)
+    rid, exp = store.put_report(j["junction_id"], vis, lat=coarse(r.lat), lng=coarse(r.lng), hazard=r.hazard,
+                                owner_sub=claims.get("sub", ""), reporter_hash=rhash)
     return {"report_id": rid, "expires_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(exp))}
+
+
+@app.post("/reports/{report_id}/vote")
+def vote_report(report_id: str, v: VoteIn, claims=Depends(require("rider"))):
+    """Confirm or dispute another rider's recent report. One vote per account per report."""
+    res = store.vote_report(report_id, voter_key(claims.get("sub", ""), report_id), v.vote)
+    if res is None:
+        raise HTTPException(404, "Report not found or expired")
+    if res == "duplicate":
+        raise HTTPException(400, "You already voted on this report")
+    return {"report_id": report_id, **res}
 
 
 @app.get("/rider/advice")
 def rider_advice(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le=180),
-                 speed_kmh: float = Query(0, ge=0), _=Depends(require("rider"))):
+                 speed_kmh: float = Query(0, ge=0),
+                 dest_address: Optional[str] = Query(None, min_length=2, max_length=200),
+                 dest_lat: Optional[float] = Query(None, ge=-90, le=90),
+                 dest_lng: Optional[float] = Query(None, ge=-180, le=180),
+                 dest_label: Optional[str] = Query(None, max_length=200),
+                 dest_junction_id: Optional[str] = Query(None),
+                 _=Depends(require("rider"))):
     j = service.nearest_junction(store, lat, lng)
     st = service.state_for(store, j)
     pace = safe_pace(band_to_vis_m(st["band"]))
     kmh = nudge(pace["max_kmh"], speed_kmh)
     if pace["hold"]:
-        note = "Very dense fog: hold if you can do so safely. ETA is uncertain."
+        note = "Very dense fog ahead: hold if you can do so safely. Enter a drop-off address for route ETA."
     elif st["band"] == "none":
         note = "No fog reported near you."
     else:
-        note = f"{st['band'].replace('_', ' ').title()} {st['label'].replace('_', '/')} ahead; ETA includes a fog slowdown."
-    return {"junction_id": j["junction_id"], "band": st["band"], "label": st["label"],
-            "safe_pace_kmh": kmh, "hold": pace["hold"], "eta_note": note, "provenance": st["provenance"]}
+        note = f"{st['band'].replace('_', ' ').title()} {st['label'].replace('_', '/')} ahead; enter a drop-off address for route ETA."
+    out = {"junction_id": j["junction_id"], "band": st["band"], "label": st["label"],
+           "safe_pace_kmh": kmh, "max_speed_kmh": pace["max_kmh"], "hold": pace["hold"],
+           "eta_note": note, "provenance": st["provenance"]}
+    if dest_address is not None:
+        geo = service.geocode_address(store, dest_address, near_lat=lat, near_lng=lng)
+        if not geo:
+            raise HTTPException(400, "Destination address not found")
+        dest_lat, dest_lng, dest_label = geo["lat"], geo["lng"], geo["label"]
+    elif dest_junction_id is not None:
+        dj = next((x for x in service.cached_junctions(store) if x["junction_id"] == dest_junction_id), None)
+        if not dj:
+            raise HTTPException(400, "Unknown destination junction")
+        dest_lat, dest_lng, dest_label = dj["lat"], dj["lng"], dj["name"]
+    elif (dest_lat is None) != (dest_lng is None):
+        raise HTTPException(400, "Provide both dest_lat and dest_lng")
+    if dest_lat is not None and dest_lng is not None:
+        eta = service.route_eta(store, lat, lng, dest_lat, dest_lng)
+        if eta["route_hold"]:
+            out["hold"] = True
+            out["safe_pace_kmh"] = None
+            out["eta_note"] = (f"Very dense fog on route ({eta['hold_junction']}): hold if unsafe. "
+                               f"Est. ETA {eta['eta_minutes']} min ({eta['distance_km']} km, +{eta['fog_delay_min']} min fog delay).")
+        elif eta["fog_delay_min"] > 0:
+            out["eta_note"] = (f"ETA {eta['eta_minutes']} min ({eta['distance_km']} km, "
+                               f"+{eta['fog_delay_min']} min fog delay in {eta['route_band'].replace('_', ' ')} fog).")
+        else:
+            out["eta_note"] = f"ETA {eta['eta_minutes']} min ({eta['distance_km']} km); route is clear (+0 min fog delay)."
+        out.update({"dest_label": dest_label, "dest_lat": dest_lat, "dest_lng": dest_lng,
+                    **{k: eta[k] for k in ("distance_km", "baseline_eta_min", "eta_minutes",
+                                           "fog_delay_min", "route_source", "route_band", "route_hold", "route_coords")}})
+    return out
+
+
+class PhotoIn(BaseModel):
+    image_base64: str = Field(min_length=100, max_length=5_000_000)
+
+
+MAX_PHOTO_BYTES = 3_500_000
+
+
+@app.post("/rider/photo-check")
+def rider_photo_check(body: PhotoIn, _=Depends(require("rider"))):
+    """One photo -> Amazon Rekognition -> "is there fog?". The photo is not stored or logged."""
+    import base64
+    import binascii
+    try:
+        raw = base64.b64decode(body.image_base64, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(400, "image_base64 is not valid base64")
+    if len(raw) > MAX_PHOTO_BYTES:
+        raise HTTPException(400, "Photo is too large. Send a JPEG under 3.5 MB (a 640 px photo is enough).")
+    if not (raw[:3] == b"\xff\xd8\xff" or raw[:8] == b"\x89PNG\r\n\x1a\n"):
+        raise HTTPException(400, "Photo must be a JPEG or PNG")
+    try:
+        return fogvision.analyze(raw)
+    except Exception as e:                        # no credentials locally, throttling, service errors
+        raise HTTPException(503, f"Rekognition is not available right now ({type(e).__name__}).")
+
+
+@app.get("/rider/readings")
+def rider_readings(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le=180), _=Depends(require("rider"))):
+    """Latest fog / PM2.5 / AQI at the junction nearest to the rider. Poll it every few seconds for a live log."""
+    return readings.reading_for(store, lat, lng)
 
 
 @app.get("/rider/reports")

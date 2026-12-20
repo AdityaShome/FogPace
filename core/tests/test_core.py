@@ -287,3 +287,13 @@ def test_explain_parts_add_up_to_hazard():
         e = explain(st, h, now_hour=5)
         assert abs(e["fog"] + e["smog"] + e["night"] - e["total"]) < 1e-3
         assert e["total"] == hazard(st, [h], now_hour=5)[0]
+
+
+def test_aqi_from_pm25_breakpoints():
+    from fogpace_core import aqi_from_pm25, aqi_label
+    assert aqi_from_pm25(None) is None and aqi_label(None) is None
+    assert aqi_from_pm25(0) == 0 and aqi_from_pm25(30) == 50 and aqi_from_pm25(60) == 100
+    assert aqi_from_pm25(90) == 200 and aqi_from_pm25(120) == 300 and aqi_from_pm25(1000) == 500
+    assert aqi_from_pm25(45) == 76                      # halfway through the 51..100 band
+    assert [aqi_label(a) for a in (40, 90, 150, 250, 350, 450)] == ["Good", "Satisfactory", "Moderate", "Poor", "Very poor", "Severe"]
+    assert aqi_from_pm25(70) < aqi_from_pm25(95)         # rises with pm2.5

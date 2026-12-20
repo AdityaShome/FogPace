@@ -6,13 +6,14 @@ import { riderTip } from "../live";
 import { BAND_HAZARD } from "../console/heat";
 import { syncLeafletHeat } from "../console/heatLayer";
 
+import { HAZARD } from "./hazards";
 const VIS = { clear: ["Clear", "#16a34a"], lt200: ["Under 200 m", "#ea580c"], lt50: ["Under 50 m", "#dc2626"] };
 const ago = (s) => (s < 90 ? "just now" : `${Math.round(s / 60)} min ago`);
 const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
 // Rider map: you (blue dot) and the fog level at nearby junctions.
 // When there is no GPS (desktop demo), tapping the map moves the rider.
-export default function RiderMap({ pos, junctions, reports = [], riders = [], nearestId, onMove, onSelect, showHeat = true }) {
+export default function RiderMap({ pos, junctions, reports = [], riders = [], nearestId, routeCoords = [], onMove }) {
   const el = useRef(null), map = useRef(null), layer = useRef(null), me = useRef(null);
   const moveRef = useRef(onMove), selRef = useRef(onSelect);
   useEffect(() => { moveRef.current = onMove; selRef.current = onSelect; });
@@ -50,15 +51,25 @@ export default function RiderMap({ pos, junctions, reports = [], riders = [], ne
         .on("click", (e) => { L.DomEvent.stopPropagation(e); selRef.current?.(j.id); }).addTo(layer.current);
     }
     for (const r of reports) {   // other riders' fog reports: anonymous, approximate, last 15 min
-      const [label, color] = VIS[r.vis_class];
+      const vis = VIS[r.vis_class];
+      if (!vis) continue;
+      const [vlabel, color] = vis;
+      const hz = HAZARD[r.hazard];
+      const label = hz && hz.road ? hz.label : `${hz ? hz.label + ", " : ""}${vlabel}`;
       L.circleMarker([r.lat, r.lng], { radius: 5, color, weight: 2, dashArray: "2 3", fillColor: color, fillOpacity: 0.35 })
-        .bindTooltip(`Rider report: ${label}, ${ago(r.age_s)} (approximate spot)`, { direction: "top" }).addTo(layer.current);
+        .bindTooltip(`Rider report: ${label}, ${ago(r.age_s)} (approximate spot)${r.confirms ? ` · ${r.confirms} confirmed` : ""}`, { direction: "top" }).addTo(layer.current);
     }
     for (const r of riders) {    // opted-in riders: small blue dots, hollow when simulated
       L.circleMarker([r.lat, r.lng], { radius: 4, color: "#1d4ed8", weight: 2, fillColor: "#1d4ed8", fillOpacity: r.simulated ? 0 : 0.9 })
         .bindTooltip(riderTip(r), { direction: "top" }).addTo(layer.current);
     }
-  }, [junctions, reports, riders, nearestId]);
+    if (routeCoords?.length > 1) {
+      L.polyline(routeCoords, { color: "#1d4ed8", weight: 4, opacity: 0.8, dashArray: "6 6" }).addTo(layer.current);
+      const end = routeCoords[routeCoords.length - 1];
+      L.circleMarker(end, { radius: 7, color: "#1e3a8a", weight: 2, fillColor: "#ffffff", fillOpacity: 1 })
+        .bindTooltip("Drop-off location", { direction: "top" }).addTo(layer.current);
+    }
+  }, [junctions, reports, riders, nearestId, routeCoords]);
 
   return <div ref={el} className="livemap rider-map" role="application" aria-label="Map of your position and fog at nearby junctions" />;
 }

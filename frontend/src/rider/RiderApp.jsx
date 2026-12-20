@@ -6,6 +6,9 @@ import JunctionCard from "../console/JunctionCard";
 import HeatBar from "../console/HeatBar";
 import { enqueue, flush, pending } from "../queue";
 import { CONSENT, newSession } from "../live";
+import CameraCheck from "./CameraCheck";
+import LiveReadings from "./LiveReadings";
+import { HAZARDS, HAZARD, isRoad, loadVoted, saveVoted } from "./hazards";
 
 const STOPPED_KMH = 5;
 const DEFAULT_POS = { lat: 13.0358, lng: 77.597 };   // demo position (Hebbal Flyover, Bengaluru); real GPS replaces it
@@ -16,6 +19,8 @@ const OPTIONS = [
   { v: "lt50", label: "Under 50 m", sub: "very dense" },
 ];
 const VIS_LABEL = Object.fromEntries(OPTIONS.map((o) => [o.v, o.label]));
+const reportWhat = (hazard, vis) => (isRoad(hazard) ? HAZARD[hazard].label : `${HAZARD[hazard]?.label || "Fog"}, ${VIS_LABEL[vis]}`);
+const ago = (s) => (s < 90 ? "just now" : `${Math.round(s / 60)} min ago`);
 
 function distanceKm(a, b) {
   const rad = Math.PI / 180;
@@ -77,10 +82,18 @@ export default function RiderApp() {
     pending(localStorage) > 0 ? (navigator.onLine ? "Ready to retry" : "Waiting for connection") : "Idle"
   );
   const [myReports, setMyReports] = useState(loadMyReports);
+  const [hazard, setHazard] = useState("fog");
+  const [camOpen, setCamOpen] = useState(false);
+  const [suggested, setSuggested] = useState(null);     // vis_class the camera suggested; the rider still taps to send
+  const [voted, setVoted] = useState(loadVoted);
   const [online, setOnline] = useState(navigator.onLine);
   const lastReport = useRef(null);
   const [sharing, setSharing] = useState(false);       // opt-in, OFF by default, never persisted
   const [riders, setRiders] = useState([]);
+  const [addrInput, setAddrInput] = useState("");
+  const [destAddress, setDestAddress] = useState("");
+  const [destPin, setDestPin] = useState(null);
+  const reqSeq = useRef(0);
   const session = useRef(null);
   const live = useRef({});
   live.current = { pos, kmh: 0 };
@@ -114,23 +127,34 @@ export default function RiderApp() {
   }, [sharing]);
 
   const refresh = useCallback(async () => {
+    const seq = ++reqSeq.current;
     try {
+      const destQ = destPin && destPin.address === destAddress
+        ? { dest_lat: destPin.lat, dest_lng: destPin.lng, ...(destPin.label ? { dest_label: destPin.label } : {}) }
+        : destAddress ? { dest_address: destAddress } : {};
+      const q = { lat: pos.lat, lng: pos.lng, speed_kmh: Math.round(kmh), ...destQ };
       const [adv, near, reps] = await Promise.all([
-        api.advice({ lat: pos.lat, lng: pos.lng, speed_kmh: Math.round(kmh) }),
+        api.advice(q),
         api.nearby(),
         api.reports(),
       ]);
+      if (seq !== reqSeq.current) return;
+      if (destAddress && !destPin && adv?.dest_lat != null && adv?.dest_lng != null) {
+        setDestPin({ address: destAddress, lat: adv.dest_lat, lng: adv.dest_lng, label: adv.dest_label || destAddress });
+      }
       setAdvice(adv);
       setNearby(near);
       setOthers(reps);
       setLastUpdated(new Date());
       setErr("");
     } catch (e) {
+      if (seq !== reqSeq.current) return;
+      if (e.status === 400 && destAddress && !destPin) setDestAddress("");
       setErr(e.message || "Unable to load fog status.");
     } finally {
-      setLoading(false);
+      if (seq === reqSeq.current) setLoading(false);
     }
-  }, [pos.lat, pos.lng, kmh]);
+  }, [pos.lat, pos.lng, kmh, destAddress, destPin]);
 
   useEffect(() => { refresh(); const t = setInterval(refresh, 30000); return () => clearInterval(t); }, [refresh]);
 
@@ -188,7 +212,9 @@ export default function RiderApp() {
   async function report(vis_class) {
     if (!stopped || submitting) return;
     const ts = new Date().toISOString();
-    const body = { lat: pos.lat, lng: pos.lng, vis_class, speed_kmh: Math.round(kmh) };
+    const body = { lat: pos.lat, lng: pos.lng, vis_class: isRoad(hazard) ? "clear" : vis_class, hazard, speed_kmh: Math.round(kmh) };
+    setSuggested(null);
+    setCamOpen(false);
     setSubmitting(true);
     setReportConfirm("");
     setErr("");
@@ -199,6 +225,7 @@ export default function RiderApp() {
         id: res?.report_id || `rep_${Date.now()}`,
         junctionName: nearestJunctionName,
         vis_class,
+        hazard,
         timestamp: ts,
         syncStatus: "Synced",
       };
@@ -209,7 +236,7 @@ export default function RiderApp() {
       });
       setSyncedCount((c) => c + 1);
       setRetryStatus(queued > 0 ? retryStatus : "All reports synced");
-      setReportConfirm(`Report submitted for ${nearestJunctionName} (${VIS_LABEL[vis_class]}). Active for 15 minutes.`);
+      setReportConfirm(`Report submitted for ${nearestJunctionName} (${reportWhat(hazard, vis_class)}). Active for 15 minutes.`);
       setToast("Thanks. Your report is saved for 15 minutes.");
       refresh();
     } catch (e) {
@@ -226,6 +253,7 @@ export default function RiderApp() {
         id: `queued_${Date.now()}`,
         junctionName: nearestJunctionName,
         vis_class,
+        hazard,
         timestamp: ts,
         syncStatus: "Pending sync",
       };
@@ -234,12 +262,34 @@ export default function RiderApp() {
         saveMyReports(next);
         return next;
       });
-      setReportConfirm(`Saved offline for ${nearestJunctionName} (${VIS_LABEL[vis_class]}). Will sync automatically.`);
+      setReportConfirm(`Saved offline for ${nearestJunctionName} (${reportWhat(hazard, vis_class)}). Will sync automatically.`);
       setToast("No network. Saved, will send when you are back online.");
     } finally {
       setSubmitting(false);
     }
     lastReport.current = vis_class;
+  }
+
+  const myIds = useMemo(() => new Set(myReports.map((r) => r.id)), [myReports]);
+  const checkable = useMemo(() => others
+    .filter((r) => r.id && !myIds.has(r.id))
+    .map((r) => ({ ...r, distance_km: distanceKm(pos, r) }))
+    .filter((r) => r.distance_km <= 5)
+    .sort((a, b) => a.distance_km - b.distance_km)
+    .slice(0, 6), [others, myIds, pos]);
+
+  async function vote(r, v) {
+    if (!stopped) return;
+    try {
+      await api.voteReport(r.id, v);
+      setToast(v === "confirm" ? "Thanks. Marked as still there." : "Thanks. Marked as not here.");
+    } catch (e) {
+      if (e.status === 404) setToast("That report has expired.");
+      else if (e.status !== 400) { setErr(e.message); return; }
+      else setToast("You already voted on that report.");
+    }
+    setVoted((prev) => { const next = [...prev, r.id]; saveVoted(next); return next; });
+    refresh();
   }
 
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(""), 4000); return () => clearTimeout(t); }, [toast]);
@@ -274,24 +324,88 @@ export default function RiderApp() {
             ) : advice.hold ? (
               <>
                 <div className="hold">HOLD</div>
+                <p className="meta">Max safe speed: <strong>Hold (or &le; 15 km/h crawl if moving safely)</strong></p>
                 <p>{advice.eta_note}</p>
               </>
             ) : advice.safe_pace_kmh ? (
               <>
                 <div className="pace">Slow to {advice.safe_pace_kmh}<small> km/h</small></div>
+                <p className="meta">Max safe speed limit: <strong>{advice.max_speed_kmh} km/h</strong></p>
                 <p>{advice.eta_note}</p>
               </>
             ) : (
               <>
                 <div className="pace ok">Keep your pace</div>
+                {advice.max_speed_kmh != null && (
+                  <p className="meta">Max safe speed limit: <strong>{advice.max_speed_kmh} km/h</strong></p>
+                )}
                 <p>{advice.eta_note}</p>
               </>
             )}
             {advice && (
-              <p className="meta">
-                Nearest junction: <strong>{nearestJunctionName}</strong> ({advice.junction_id})
-              </p>
+              <>
+                <p className="meta">
+                  Nearest junction: <strong>{nearestJunctionName}</strong> ({advice.junction_id})
+                </p>
+                {advice.band && advice.band !== "none" && (
+                  <div className={`fog-guidance ${advice.band === "very_dense" || advice.band === "dense" ? "severe" : "moderate"}`}>
+                    <strong>
+                      {advice.band === "very_dense"
+                        ? "Dense fog safety guidance (visibility under 50 m)"
+                        : advice.band === "dense"
+                          ? "Dense fog safety guidance"
+                          : "Fog safety guidance"}
+                    </strong>
+                    <p>
+                      {advice.band === "very_dense"
+                        ? "Pull over safely off the carriageway, switch on your hazard lights, and wait until visibility improves before riding."
+                        : advice.band === "dense"
+                          ? `Reduce your speed to ${advice.safe_pace_kmh ? `${advice.safe_pace_kmh} km/h` : "a safe pace (40 km/h or lower)"}, use low-beam headlights, and double your following distance.`
+                          : `Maintain ${advice.safe_pace_kmh ? `a pace of ${advice.safe_pace_kmh} km/h or lower` : "a cautious pace"}, use low-beam headlights, and watch for slower vehicles ahead.`}
+                    </p>
+                    {advice.provenance !== "live" && (
+                      <small>
+                        Based on {PROV[advice.provenance]?.toLowerCase() || "simulated"} conditions — not a confirmed live road measurement.
+                      </small>
+                    )}
+                  </div>
+                )}
+              </>
             )}
+            {advice?.distance_km != null && (
+              <div className="status-grid" style={{ marginTop: 8 }}>
+                <div className="stat-mini">
+                  <span>Drop-off</span>
+                  <b>{advice.dest_label || "Destination"}</b>
+                </div>
+                <div className="stat-mini">
+                  <span>Distance</span>
+                  <b>{advice.distance_km} km</b>
+                </div>
+                <div className="stat-mini">
+                  <span>Estimated ETA</span>
+                  <b>{advice.eta_minutes} min</b>
+                </div>
+                <div className="stat-mini">
+                  <span>Delay due to fog</span>
+                  <b>+{advice.fog_delay_min} min</b>
+                </div>
+              </div>
+            )}
+            <form className="inline" style={{ marginTop: 8 }} onSubmit={(e) => { e.preventDefault(); setDestPin(null); setDestAddress(addrInput.trim()); }}>
+              <input
+                type="text"
+                aria-label="Drop-off address"
+                placeholder="Drop-off address or lat, lng (e.g. Indiranagar, Bengaluru)"
+                value={addrInput}
+                onChange={(e) => setAddrInput(e.target.value)}
+                style={{ flex: 1, minWidth: 180 }}
+              />
+              <button type="submit" disabled={!addrInput.trim()}>Get ETA</button>
+              {destAddress && (
+                <button type="button" onClick={() => { setAddrInput(""); setDestAddress(""); setDestPin(null); }}>Clear</button>
+              )}
+            </form>
           </section>
 
           {/* 1. LIVE FOG STATUS */}
@@ -333,6 +447,9 @@ export default function RiderApp() {
             )}
           </section>
 
+          {/* 1b. LIVE READINGS: history log + graphs */}
+          <LiveReadings pos={pos} />
+
           {/* 2. NEARBY JUNCTIONS + INTERACTIVE MAP */}
           <section className="card mapcard">
             <div style={{ padding: "16px 16px 10px" }}>
@@ -353,6 +470,7 @@ export default function RiderApp() {
               reports={others}
               riders={riders}
               nearestId={advice?.junction_id}
+              routeCoords={advice?.route_coords}
               onMove={gps === "live" ? undefined : setPos}
               onSelect={setSelJ}
               showHeat={heatOn}
@@ -401,7 +519,7 @@ export default function RiderApp() {
           {/* REPORT FOG HERE */}
           <section className="card">
             <div className="section-head">
-              <h2>Report fog here</h2>
+              <h2>Report a hazard here</h2>
               <span className={`advisory-badge ${stopped ? "proceed" : "caution"}`}>
                 {stopped ? "Stopped · Ready" : `Moving (${Math.round(kmh)} km/h)`}
               </span>
@@ -411,16 +529,43 @@ export default function RiderApp() {
                 ? "You are stopped. Tap what you can see."
                 : "Report buttons are disabled while moving, so you never report while riding."}
             </p>
+            <div className="hazard-chips" role="radiogroup" aria-label="Hazard type">
+              {HAZARDS.map((h) => (
+                <button key={h.v} type="button" role="radio" aria-checked={hazard === h.v}
+                  className={hazard === h.v ? "on" : ""} onClick={() => { setHazard(h.v); setSuggested(null); }}>
+                  <span aria-hidden="true">{h.icon}</span> {h.label}
+                </button>
+              ))}
+            </div>
+            {!isRoad(hazard) && (
+              <div className="camrow">
+                <button type="button" disabled={!stopped || submitting} onClick={() => setCamOpen((o) => !o)}>
+                  {camOpen ? "Close camera" : "📷 Detect with camera"}
+                </button>
+                <small>Judges haze on your phone or laptop camera. Photos are never saved. A photo leaves your device only if you ask AWS to double-check it.</small>
+              </div>
+            )}
+            {camOpen && !isRoad(hazard) && (
+              <CameraCheck onClose={() => setCamOpen(false)} onUse={(v) => { setSuggested(v); setCamOpen(false); }} />
+            )}
+            {suggested && !isRoad(hazard) && (
+              <p className="hint">Camera suggests <b>{VIS_LABEL[suggested]}</b>. Tap it below to send, or pick another.</p>
+            )}
             <div className="reports">
-              {OPTIONS.map((o) => (
+              {isRoad(hazard) ? (
+                <button disabled={!stopped || submitting} onClick={() => report("clear")} className="big v-lt200">
+                  <strong>Report {HAZARD[hazard].label.toLowerCase()}</strong>
+                  <span>{submitting ? "Sending…" : "Shown to nearby riders for 15 min"}</span>
+                </button>
+              ) : OPTIONS.map((o) => (
                 <button
                   key={o.v}
                   disabled={!stopped || submitting}
                   onClick={() => report(o.v)}
-                  className={`big v-${o.v}`}
+                  className={`big v-${o.v}${suggested === o.v ? " suggested" : ""}`}
                 >
                   <strong>{o.label}</strong>
-                  <span>{submitting ? "Sending…" : o.sub}</span>
+                  <span>{submitting ? "Sending…" : suggested === o.v ? "camera suggestion" : o.sub}</span>
                 </button>
               ))}
             </div>
@@ -428,6 +573,43 @@ export default function RiderApp() {
               <div className="confirm-box" role="status">
                 {reportConfirm}
               </div>
+            )}
+          </section>
+
+          {/* CHECK OTHER RIDERS' REPORTS */}
+          <section className="card">
+            <div className="section-head">
+              <h2>Check nearby reports</h2>
+              <span className="meta">{checkable.length} within 5 km</span>
+            </div>
+            <p className="hint">
+              {stopped ? "Is it still like this? Your answer makes the map more trustworthy." : "Voting is disabled while moving."}
+            </p>
+            {!checkable.length ? (
+              <div className="empty-state">No other reports near you right now.</div>
+            ) : (
+              <ul className="report-history">
+                {checkable.map((r) => {
+                  const done = voted.includes(r.id);
+                  return (
+                    <li key={r.id} className="report-item">
+                      <div>
+                        <b>{HAZARD[r.hazard]?.icon} {reportWhat(r.hazard || "fog", r.vis_class)}</b>
+                        <small>
+                          {formatDistance(r.distance_km)} away · {ago(r.age_s)}
+                          {r.confirms > 0 && ` · ${r.confirms} confirmed`}{r.disputes > 0 && ` · ${r.disputes} disputed`}
+                        </small>
+                      </div>
+                      {done ? <span className="sync-pill synced">Voted</span> : (
+                        <div className="votes">
+                          <button type="button" disabled={!stopped} onClick={() => vote(r, "confirm")}>Still here</button>
+                          <button type="button" disabled={!stopped} onClick={() => vote(r, "dispute")}>Not here</button>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
             )}
           </section>
 
@@ -479,7 +661,7 @@ export default function RiderApp() {
                     <div>
                       <b>{r.junctionName}</b>
                       <small>
-                        {VIS_LABEL[r.vis_class] || r.vis_class} · {formatTime(r.timestamp)}
+                        {reportWhat(r.hazard || "fog", r.vis_class)} · {formatTime(r.timestamp)}
                       </small>
                     </div>
                     <span className={`sync-pill ${r.syncStatus === "Synced" ? "synced" : "pending"}`}>

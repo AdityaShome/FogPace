@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { cognitoEnabled, cognitoLogin, devLogin } from "./auth";
+import ThemeToggle from "./ThemeToggle";
 import "./Login.css";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -17,7 +18,7 @@ function getPwError(value) {
   return "";
 }
 
-export default function Login({ onLogin }) {
+export default function Login({ onLogin, theme, onToggleTheme, onSwitchToSignup }) {
   const rootRef = useRef(null);
   const emailRef = useRef(null);
   const passwordRef = useRef(null);
@@ -118,6 +119,7 @@ export default function Login({ onLogin }) {
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
     >
+      <ThemeToggle theme={theme} onToggle={onToggleTheme} className="fp-login-theme" />
       {/* BACKGROUND LAYER */}
       <div
         aria-hidden="true"
@@ -510,31 +512,12 @@ export default function Login({ onLogin }) {
               : "Opens the control-room console. Your account must be in the police group, or access is refused."}
           </div>
 
-          <div
-            role="note"
-            hidden={authConfigured}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 10,
-              padding: "10px 14px",
-              borderRadius: 12,
-              background: "rgba(239,246,255,0.85)",
-              border: "1px solid #bfdbfe",
-              fontSize: 13,
-              lineHeight: 1.45,
-              color: "#334155",
-            }}
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" style={{ flex: "none" }}>
-              <circle cx="8" cy="8" r="6.5" stroke="#1d4ed8" strokeWidth="1.5" />
-              <path d="M8 7.2v3.6" stroke="#1d4ed8" strokeWidth="1.5" strokeLinecap="round" />
-              <circle cx="8" cy="4.9" r="0.9" fill="#1d4ed8" />
-            </svg>
-            <span>
-              <strong style={{ color: "#0b1f3a" }}>Demo environment</strong> · Using simulated data · Authentication not configured
-            </span>
-          </div>
+          <p className="auth-switch">
+            New to FogPace?{" "}
+            <button type="button" className="linkbtn" onClick={onSwitchToSignup}>
+              Create an account
+            </button>
+          </p>
         </form>
       </section>
     </div>

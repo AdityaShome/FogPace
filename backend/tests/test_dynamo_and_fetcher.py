@@ -31,7 +31,13 @@ class FakeTable:
     def update_item(self, Key, UpdateExpression="", ExpressionAttributeValues=None, **kw):
         i = self.items[tuple(Key[k] for k in self.keys)]
         vals = ExpressionAttributeValues or {}
-        if UpdateExpression.startswith("REMOVE "):
+        if ":h" in vals:                       # vote: ADD <field> :one, voters :v  with a not-already-voted condition
+            if vals[":h"] in i.get("voters", set()):
+                raise type("ConditionalCheckFailedException", (Exception,), {})()
+            field = UpdateExpression.split()[1]
+            i[field] = i.get(field, 0) + vals[":one"]
+            i["voters"] = i.get("voters", set()) | vals[":v"]
+        elif UpdateExpression.startswith("REMOVE "):
             i.pop(UpdateExpression.split()[1], None)
         elif ":w" in vals:
             i["weights"] = vals[":w"]
@@ -137,9 +143,23 @@ def test_dynamo_recent_reports_anonymous_and_expiring(store):
     store.put_report("J3", "lt50", now - 5000, lat=13.035, lng=77.595)   # expired
     store.put_report("J1", "lt200", now - 10)                           # old-style report, no position
     rows = store.recent_reports(now)
-    assert len(rows) == 1 and rows[0]["vis_class"] == "lt200" and set(rows[0]) == {"lat", "lng", "vis_class", "age_s"}
+    assert len(rows) == 1 and set(rows[0]) == {"id", "lat", "lng", "vis_class", "hazard", "confirms", "disputes", "age_s"}
     live = store.live_reports("J3", now)
     assert len(live) == 1 and live[0]["vis_class"] == "lt200"
+
+
+def test_dynamo_hazard_votes_and_road_hazards(store):
+    now = time.time()
+    rid, _ = store.put_report("J3", "lt200", now - 30, lat=13.035, lng=77.595, hazard="rain", owner_sub="alice")
+    store.put_report("J3", "clear", now - 31, lat=13.035, lng=77.595, hazard="slippery")
+    assert len(store.live_reports("J3", now)) == 1                       # road hazard never feeds fog
+    assert store.vote_report(rid, "alice-key", "confirm", now) == {"confirms": 1, "disputes": 0}
+    assert store.vote_report(rid, "alice-key", "confirm", now) == "duplicate"
+    assert store.vote_report("rep_none", "x", "confirm", now) is None
+    assert len(store.live_reports("J3", now)) == 2                       # report + 1 confirmation
+    for v in ("b", "c", "d"):
+        store.vote_report(rid, v, "dispute", now)
+    assert [r["hazard"] for r in store.recent_reports(now)] == ["slippery"]   # disputed away
 
 
 def test_dynamo_weights_optional_live_and_handlers(store, monkeypatch):

@@ -13,7 +13,7 @@ const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
 // Rider map: you (blue dot) and the fog level at nearby junctions.
 // When there is no GPS (desktop demo), tapping the map moves the rider.
-export default function RiderMap({ pos, junctions, reports = [], riders = [], nearestId, routeCoords = [], onMove }) {
+export default function RiderMap({ pos, junctions, reports = [], riders = [], nearestId, routeCoords = [], onMove, onSelect, showHeat = true }) {
   const el = useRef(null), map = useRef(null), layer = useRef(null), me = useRef(null);
   const moveRef = useRef(onMove), selRef = useRef(onSelect);
   useEffect(() => { moveRef.current = onMove; selRef.current = onSelect; });

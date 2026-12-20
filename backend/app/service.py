@@ -171,7 +171,7 @@ def fetch_route(lat1, lng1, lat2, lng2, client=None):
     res = None
     try:
         own = client is None
-        c = client or httpx.Client(timeout=3.0)
+        c = client or httpx.Client(timeout=5.0)
         try:
             r = c.get(f"{OSRM_URL}/{lng1},{lat1};{lng2},{lat2}",
                       params={"overview": "full", "geometries": "geojson"})
@@ -262,11 +262,17 @@ def geocode_address(store, query, near_lat=None, near_lng=None, client=None):
         if near_lat is not None and near_lng is not None:
             params["viewbox"] = f"{near_lng - 0.5},{near_lat + 0.5},{near_lng + 0.5},{near_lat - 0.5}"
         own = client is None
-        c = client or httpx.Client(timeout=3.0)
+        c = client or httpx.Client(timeout=6.0)
         try:
             r = c.get(NOMINATIM_URL, params=params, headers={"User-Agent": "FogPace/0.1"})
             r.raise_for_status()
             rows = r.json()
+            if (not rows and "," not in q and near_lat is not None and near_lng is not None
+                    and 12.7 <= near_lat <= 13.3 and 77.3 <= near_lng <= 77.9):
+                r2 = c.get(NOMINATIM_URL, params={**params, "q": f"{q}, Bengaluru"},
+                           headers={"User-Agent": "FogPace/0.1"})
+                r2.raise_for_status()
+                rows = r2.json()
             if rows:
                 label = ", ".join(s.strip() for s in rows[0].get("display_name", q).split(",")[:2]) or q
                 res = {"lat": float(rows[0]["lat"]), "lng": float(rows[0]["lon"]), "label": label}

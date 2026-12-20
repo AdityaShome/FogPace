@@ -75,6 +75,7 @@ function IndiaMapLive() {
   }
 
   const ranked = topRanked(data.junctions, 12);
+  const isLive = data.junctions.some((j) => j.provenance === "live");
   return (
     <div className="mapgrid">
       <div className="panel ranklist">
@@ -97,10 +98,12 @@ function IndiaMapLive() {
               {cities.map((c) => <option key={c.id} value={c.id}>{c.name}, {c.state}</option>)}
             </select>
           </label>
-          <span className="pill" style={{ background: "#dbeafe", color: "#0b1f3a", border: "1px solid #93c5fd" }}>Simulated data</span>
+          <span className="pill" style={{ background: isLive ? "#dcfce7" : "#dbeafe", color: isLive ? "#14532d" : "#0b1f3a", border: `1px solid ${isLive ? "#86efac" : "#93c5fd"}` }}>
+            {isLive ? "Live weather (Open-Meteo)" : "Simulated data"}
+          </span>
         </div>
         {err && <div className="error" role="alert">{err}</div>}
-        <div ref={el} className="livemap" role="application" aria-label="Map of India with simulated junction fog levels" />
+        <div ref={el} className="livemap" role="application" aria-label="Map of India with junction fog levels" />
         <p className="hint" aria-live="polite">{summaryLine(data.count ?? data.junctions.length, data.zoom)}{data.truncated && " · Too many to show: zoom in"}</p>
         <HeatBar metric="hazard" show={heatOn} onShow={setHeatOn} note="Colour = fog hazard (estimate between junctions)." />
         <div className="legend">{Object.entries(BAND).map(([k, v]) => <span key={k}><i style={{ background: v.color }} />{v.label}</span>)}</div>
@@ -112,7 +115,7 @@ function IndiaMapLive() {
               <dt>Hazard</dt><dd>{sel.hazard.toFixed(2)}</dd>
               <dt>Rider reports</dt><dd>{sel.reports ?? 0} (oldest {ago(sel.oldest_report_s)})</dd>
               <dt>Station</dt><dd>{sel.station_km != null ? `${sel.station_km} km away` : "none"}</dd>
-              <dt>Data</dt><dd>Simulated</dd>
+              <dt>Data</dt><dd>{sel.provenance === "live" ? "Live (Open-Meteo)" : "Simulated"}</dd>
             </dl>
           </div>
         )}

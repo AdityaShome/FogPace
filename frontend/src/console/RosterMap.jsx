@@ -18,7 +18,7 @@ const SPEEDS = [
 
 // Roster on a map, controlled by a 24-hour timeline: each junction shows the officer posted
 // there and the hazard expected at that hour. Press Play, step, or drag the slider.
-export default function RosterMap({ junctions, assignments, slots, officerNames, focusOfficer = null }) {
+export default function RosterMap({ junctions, assignments, slots, officerNames, focusOfficer = null, active = true }) {
   const initialHour = useMemo(() => (slots.length ? parseHour(slots[0]) : 22), [slots]);
   const [hour, setHour] = useState(initialHour);
   const [playing, setPlaying] = useState(false);
@@ -114,6 +114,18 @@ export default function RosterMap({ junctions, assignments, slots, officerNames,
       fitted.current = true;
     }
   }, [rows, officerNames, view3d, sel]); // eslint-disable-line
+
+  useEffect(() => {
+    if (!active) return;
+    const t = setTimeout(() => { map.current?.invalidateSize(); window.dispatchEvent(new Event("resize")); }, 0);
+    return () => clearTimeout(t);
+  }, [active, view3d]);
+
+  useEffect(() => {
+    if (!active) return;
+    const t = setTimeout(() => { map.current?.invalidateSize(); window.dispatchEvent(new Event("resize")); }, 0);
+    return () => clearTimeout(t);
+  }, [active, view3d]);
 
   useEffect(() => {
     if (!playing) return;

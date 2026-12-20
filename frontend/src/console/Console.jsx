@@ -33,7 +33,7 @@ export default function Console() {
       </div>}
       {err && <div className="error" role="alert">{err}</div>}
       {tab === "map" && <HazardMap junctions={junctions} selected={selected} onSelect={setSelected} updated={updated} />}
-      {tab === "roster" && <RosterPanel junctions={junctions} />}
+      <div hidden={tab !== "roster"}><RosterPanel junctions={junctions} active={tab === "roster"} /></div>
       {tab === "india" && <IndiaMap />}
       <div hidden={tab !== "alerts"}><AlertsPanel junctions={junctions} onChange={setPending} /></div>
       <p className="privacy">The control room sees junction-level aggregates only, never rider IDs or trails.</p>

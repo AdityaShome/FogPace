@@ -91,8 +91,9 @@ export default function RiderApp() {
   const [sharing, setSharing] = useState(false);       // opt-in, OFF by default, never persisted
   const [riders, setRiders] = useState([]);
   const [addrInput, setAddrInput] = useState("");
-  const [destAddress, setDestAddress] = useState("");
   const [destPin, setDestPin] = useState(null);
+  const [etaBusy, setEtaBusy] = useState(false);
+  const [etaErr, setEtaErr] = useState("");
   const reqSeq = useRef(0);
   const session = useRef(null);
   const live = useRef({});
@@ -129,9 +130,9 @@ export default function RiderApp() {
   const refresh = useCallback(async () => {
     const seq = ++reqSeq.current;
     try {
-      const destQ = destPin && destPin.address === destAddress
+      const destQ = destPin
         ? { dest_lat: destPin.lat, dest_lng: destPin.lng, ...(destPin.label ? { dest_label: destPin.label } : {}) }
-        : destAddress ? { dest_address: destAddress } : {};
+        : {};
       const q = { lat: pos.lat, lng: pos.lng, speed_kmh: Math.round(kmh), ...destQ };
       const [adv, near, reps] = await Promise.all([
         api.advice(q),
@@ -139,9 +140,6 @@ export default function RiderApp() {
         api.reports(),
       ]);
       if (seq !== reqSeq.current) return;
-      if (destAddress && !destPin && adv?.dest_lat != null && adv?.dest_lng != null) {
-        setDestPin({ address: destAddress, lat: adv.dest_lat, lng: adv.dest_lng, label: adv.dest_label || destAddress });
-      }
       setAdvice(adv);
       setNearby(near);
       setOthers(reps);
@@ -149,12 +147,44 @@ export default function RiderApp() {
       setErr("");
     } catch (e) {
       if (seq !== reqSeq.current) return;
-      if (e.status === 400 && destAddress && !destPin) setDestAddress("");
       setErr(e.message || "Unable to load fog status.");
     } finally {
       if (seq === reqSeq.current) setLoading(false);
     }
-  }, [pos.lat, pos.lng, kmh, destAddress, destPin]);
+  }, [pos.lat, pos.lng, kmh, destPin]);
+
+  async function lookupEta(e) {
+    e.preventDefault();
+    const addr = addrInput.trim();
+    if (!addr) return;
+    if (addr.length < 2) {
+      setEtaErr("Please enter at least 2 characters for the destination.");
+      return;
+    }
+    const seq = ++reqSeq.current;
+    setEtaBusy(true);
+    setEtaErr("");
+    try {
+      const adv = await api.advice({
+        lat: pos.lat,
+        lng: pos.lng,
+        speed_kmh: Math.round(kmh),
+        dest_address: addr,
+      });
+      if (seq !== reqSeq.current) return;
+      if (adv?.dest_lat != null && adv?.dest_lng != null) {
+        setDestPin({ lat: adv.dest_lat, lng: adv.dest_lng, label: adv.dest_label || addr });
+      }
+      setAdvice(adv);
+      setLastUpdated(new Date());
+      setErr("");
+    } catch (x) {
+      if (seq !== reqSeq.current) return;
+      setEtaErr(x.message || "Could not calculate route ETA.");
+    } finally {
+      if (seq === reqSeq.current) setEtaBusy(false);
+    }
+  }
 
   useEffect(() => { refresh(); const t = setInterval(refresh, 30000); return () => clearInterval(t); }, [refresh]);
 
@@ -392,20 +422,43 @@ export default function RiderApp() {
                 </div>
               </div>
             )}
-            <form className="inline" style={{ marginTop: 8 }} onSubmit={(e) => { e.preventDefault(); setDestPin(null); setDestAddress(addrInput.trim()); }}>
+            <form className="inline" style={{ marginTop: 8 }} onSubmit={lookupEta}>
               <input
                 type="text"
                 aria-label="Drop-off address"
                 placeholder="Drop-off address or lat, lng (e.g. Indiranagar, Bengaluru)"
                 value={addrInput}
-                onChange={(e) => setAddrInput(e.target.value)}
+                onChange={(e) => { setAddrInput(e.target.value); if (etaErr) setEtaErr(""); }}
                 style={{ flex: 1, minWidth: 180 }}
               />
-              <button type="submit" disabled={!addrInput.trim()}>Get ETA</button>
-              {destAddress && (
-                <button type="button" onClick={() => { setAddrInput(""); setDestAddress(""); setDestPin(null); }}>Clear</button>
+              <button type="submit" disabled={etaBusy || !addrInput.trim()}>
+                {etaBusy ? "Calculating…" : "Get ETA"}
+              </button>
+              {(destPin || etaErr) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddrInput("");
+                    setDestPin(null);
+                    setEtaErr("");
+                    setAdvice((a) => (a ? {
+                      ...a,
+                      dest_label: null,
+                      dest_lat: null,
+                      dest_lng: null,
+                      distance_km: null,
+                      baseline_eta_min: null,
+                      eta_minutes: null,
+                      fog_delay_min: null,
+                      route_coords: [],
+                    } : a));
+                  }}
+                >
+                  Clear
+                </button>
               )}
             </form>
+            {etaErr && <div className="error" role="alert" style={{ marginTop: 8 }}>{etaErr}</div>}
           </section>
 
           {/* 1. LIVE FOG STATUS */}

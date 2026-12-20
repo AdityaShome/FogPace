@@ -2,3 +2,4 @@
 build-CoreLayer:
 	mkdir -p "$(ARTIFACTS_DIR)/python"
 	cp -r fogpace_core "$(ARTIFACTS_DIR)/python/"
+	find "$(ARTIFACTS_DIR)/python" -name "__pycache__" -type d -exec rm -rf {} +

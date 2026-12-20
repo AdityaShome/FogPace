@@ -58,15 +58,46 @@ export const mock = {
     reports.push({ lat, lng, vis_class });
     return delay({ report_id: "rep_" + Math.random().toString(16).slice(2, 8), expires_at: new Date(Date.now() + 15 * 60e3).toISOString() });
   },
-  async advice({ lat, lng, speed_kmh }) {
+  async advice({ lat, lng, speed_kmh, dest_address, dest_junction_id, dest_lat, dest_lng }) {
     const j = junctions.reduce((a, b) => (Math.hypot(a.lat - lat, a.lng - lng) < Math.hypot(b.lat - lat, b.lng - lng) ? a : b));
     const s = state[j.junction_id];
     const [kmh, hold] = pace[s.band];
+    const dj = dest_junction_id ? junctions.find((x) => x.junction_id === dest_junction_id) : null;
+    let dlat = dj ? dj.lat : dest_lat, dlng = dj ? dj.lng : dest_lng, destLabel = dj?.name;
+    if (dest_address && dlat == null) {
+      const m = dest_address.trim().match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+      if (m) { dlat = +m[1]; dlng = +m[2]; destLabel = dest_address.trim(); }
+      else {
+        const hit = junctions.find((x) => x.name.toLowerCase().includes(dest_address.trim().toLowerCase()));
+        const u = hash(dest_address.trim().toLowerCase());
+        dlat = hit ? hit.lat : +(12.90 + u * 0.16).toFixed(4);
+        dlng = hit ? hit.lng : +(77.50 + hash("x" + dest_address) * 0.18).toFixed(4);
+        destLabel = hit ? hit.name : dest_address.trim();
+      }
+    }
+    const extra = {};
+    if (dlat != null && dlng != null) {
+      const distKm = +(Math.hypot((dlat - lat) * 111, (dlng - lng) * 108) * 1.3).toFixed(2);
+      const baseMin = +((distKm / 30) * 60).toFixed(1);
+      const mult = s.band === "very_dense" ? 2.86 : s.band === "dense" ? 1.67 : s.band === "moderate" ? 1.28 : s.band === "shallow" ? 1.11 : 1;
+      const etaMin = +(baseMin * mult).toFixed(1);
+      Object.assign(extra, {
+        dest_label: destLabel, dest_lat: dlat, dest_lng: dlng,
+        distance_km: distKm, baseline_eta_min: baseMin, eta_minutes: etaMin,
+        fog_delay_min: +(etaMin - baseMin).toFixed(1),
+        route_source: "estimate", route_band: s.band, route_hold: hold,
+        route_coords: [[lat, lng], [dlat, dlng]],
+      });
+    }
     return delay({
       junction_id: j.junction_id, band: s.band, label: s.band === "none" ? "clear" : "fog",
-      safe_pace_kmh: kmh && kmh < speed_kmh ? kmh : null, hold,
-      eta_note: hold ? "Very dense fog: hold if you can do so safely. ETA is uncertain." : s.band === "none" ? "No fog reported near you." : "Fog ahead; ETA includes a slowdown.",
+      safe_pace_kmh: kmh && kmh < speed_kmh ? kmh : null, max_speed_kmh: kmh, hold,
+      eta_note: extra.eta_minutes != null
+        ? `ETA ${extra.eta_minutes} min (${extra.distance_km} km, +${extra.fog_delay_min} min fog delay).`
+        : hold ? "Very dense fog ahead: hold if you can do so safely. Enter a drop-off address for route ETA."
+        : s.band === "none" ? "No fog reported near you." : "Fog ahead; enter a drop-off address for route ETA.",
       provenance: "simulated",
+      ...extra,
     });
   },
   async shareLocation() { return delay({ ok: true, expires_in_s: 120 }); },

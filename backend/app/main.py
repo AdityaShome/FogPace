@@ -104,19 +104,54 @@ def post_report(r: ReportIn, _=Depends(require("rider"))):
 
 @app.get("/rider/advice")
 def rider_advice(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le=180),
-                 speed_kmh: float = Query(0, ge=0), _=Depends(require("rider"))):
+                 speed_kmh: float = Query(0, ge=0),
+                 dest_address: Optional[str] = Query(None, min_length=2, max_length=200),
+                 dest_lat: Optional[float] = Query(None, ge=-90, le=90),
+                 dest_lng: Optional[float] = Query(None, ge=-180, le=180),
+                 dest_label: Optional[str] = Query(None, max_length=200),
+                 dest_junction_id: Optional[str] = Query(None),
+                 _=Depends(require("rider"))):
     j = service.nearest_junction(store, lat, lng)
     st = service.state_for(store, j)
     pace = safe_pace(band_to_vis_m(st["band"]))
     kmh = nudge(pace["max_kmh"], speed_kmh)
     if pace["hold"]:
-        note = "Very dense fog: hold if you can do so safely. ETA is uncertain."
+        note = "Very dense fog ahead: hold if you can do so safely. Enter a drop-off address for route ETA."
     elif st["band"] == "none":
         note = "No fog reported near you."
     else:
-        note = f"{st['band'].replace('_', ' ').title()} {st['label'].replace('_', '/')} ahead; ETA includes a fog slowdown."
-    return {"junction_id": j["junction_id"], "band": st["band"], "label": st["label"],
-            "safe_pace_kmh": kmh, "hold": pace["hold"], "eta_note": note, "provenance": st["provenance"]}
+        note = f"{st['band'].replace('_', ' ').title()} {st['label'].replace('_', '/')} ahead; enter a drop-off address for route ETA."
+    out = {"junction_id": j["junction_id"], "band": st["band"], "label": st["label"],
+           "safe_pace_kmh": kmh, "max_speed_kmh": pace["max_kmh"], "hold": pace["hold"],
+           "eta_note": note, "provenance": st["provenance"]}
+    if dest_address is not None:
+        geo = service.geocode_address(store, dest_address, near_lat=lat, near_lng=lng)
+        if not geo:
+            raise HTTPException(400, "Destination address not found")
+        dest_lat, dest_lng, dest_label = geo["lat"], geo["lng"], geo["label"]
+    elif dest_junction_id is not None:
+        dj = next((x for x in service.cached_junctions(store) if x["junction_id"] == dest_junction_id), None)
+        if not dj:
+            raise HTTPException(400, "Unknown destination junction")
+        dest_lat, dest_lng, dest_label = dj["lat"], dj["lng"], dj["name"]
+    elif (dest_lat is None) != (dest_lng is None):
+        raise HTTPException(400, "Provide both dest_lat and dest_lng")
+    if dest_lat is not None and dest_lng is not None:
+        eta = service.route_eta(store, lat, lng, dest_lat, dest_lng)
+        if eta["route_hold"]:
+            out["hold"] = True
+            out["safe_pace_kmh"] = None
+            out["eta_note"] = (f"Very dense fog on route ({eta['hold_junction']}): hold if unsafe. "
+                               f"Est. ETA {eta['eta_minutes']} min ({eta['distance_km']} km, +{eta['fog_delay_min']} min fog delay).")
+        elif eta["fog_delay_min"] > 0:
+            out["eta_note"] = (f"ETA {eta['eta_minutes']} min ({eta['distance_km']} km, "
+                               f"+{eta['fog_delay_min']} min fog delay in {eta['route_band'].replace('_', ' ')} fog).")
+        else:
+            out["eta_note"] = f"ETA {eta['eta_minutes']} min ({eta['distance_km']} km); route is clear (+0 min fog delay)."
+        out.update({"dest_label": dest_label, "dest_lat": dest_lat, "dest_lng": dest_lng,
+                    **{k: eta[k] for k in ("distance_km", "baseline_eta_min", "eta_minutes",
+                                           "fog_delay_min", "route_source", "route_band", "route_hold", "route_coords")}})
+    return out
 
 
 @app.get("/rider/reports")

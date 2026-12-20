@@ -5,7 +5,8 @@ from app import main, service
 from app.auth import dev_token
 from app.store import MemoryStore
 
-RIDER = {"Authorization": f"Bearer {dev_token('rider')}"}
+RIDER = {"Authorization": f"Bearer {dev_token('rider', 'r1')}"}
+RIDER2 = {"Authorization": f"Bearer {dev_token('rider', 'r2')}"}
 POLICE = {"Authorization": f"Bearer {dev_token('police')}"}
 J3 = {"lat": 13.0358, "lng": 77.5970}   # Hebbal Flyover
 SLOTS = ["22:00", "23:00", "00:00"]
@@ -35,8 +36,8 @@ def test_report_rejected_while_moving_and_bad_input(client):
 
 def test_two_reports_then_fusion_drives_advice_and_map(client):
     c, store = client
-    for v in ("lt50", "lt200"):
-        r = c.post("/reports", headers=RIDER, json={**J3, "vis_class": v, "speed_kmh": 0})
+    for hdr, v in ((RIDER, "lt50"), (RIDER2, "lt200")):
+        r = c.post("/reports", headers=hdr, json={**J3, "vis_class": v, "speed_kmh": 0})
         assert r.status_code == 202 and r.json()["report_id"]
     assert c.post("/internal/fusion", headers=POLICE).status_code == 200
     adv = c.get("/rider/advice", headers=RIDER, params={**J3, "speed_kmh": 40}).json()
@@ -98,7 +99,7 @@ def test_infeasible_roster_returns_diagnosis_and_partial(client, monkeypatch):
     for o in store.officers.values():
         o["tier"] = "restricted"          # nobody may take a high-hazard post
     c.post("/reports", headers=RIDER, json={**J3, "vis_class": "lt50", "speed_kmh": 0})
-    c.post("/reports", headers=RIDER, json={**J3, "vis_class": "lt200", "speed_kmh": 0})
+    c.post("/reports", headers=RIDER2, json={**J3, "vis_class": "lt200", "speed_kmh": 0})
     c.post("/internal/fusion", headers=POLICE)
     r = c.post("/roster", headers=POLICE, json={"slots": SLOTS, "officer_ids": list(store.officers)}).json()
     assert r["feasible"] is False and r["assignments"] == []
@@ -255,3 +256,26 @@ def test_rider_junction_card_has_no_officers_or_station():
     assert not ({"posted", "station", "parts"} & set(d))
     assert c.get(f"/rider/junctions/{jid}/detail", headers={"Authorization": "Bearer " + dev_token("police")}).status_code == 403
     assert c.get("/rider/junctions/NOPE/detail", headers=hr).status_code == 404
+
+
+def test_add_officer_endpoint(client):
+    c, store = client
+    body = {"name": "Officer New", "age": 30, "tier": "standard", "skill": 0.85, "exposure_today": 0.0}
+    assert c.post("/officers", headers=RIDER, json=body).status_code == 403
+    r = c.post("/officers", headers=POLICE, json=body)
+    assert r.status_code == 201
+    o = r.json()
+    assert o["name"] == "Officer New" and "age" not in o and o["id"] in store.officers
+    assert c.post("/officers", headers=POLICE, json={**body, "id": o["id"]}).status_code == 400
+    assert any(x["id"] == o["id"] for x in c.get("/officers", headers=POLICE).json())
+
+
+def test_same_rider_repeat_reports_do_not_inflate_count(client):
+    c, store = client
+    for v in ("lt50", "lt200", "lt50"):
+        assert c.post("/reports", headers=RIDER, json={**J3, "vis_class": v, "speed_kmh": 0}).status_code == 202
+    assert c.post("/internal/fusion", headers=POLICE).status_code == 200
+    j3 = next(j for j in c.get("/junctions", headers=POLICE).json() if j["id"] == "J3")
+    assert j3["reports"] == 1 and j3["band"] == "none"
+    assert len(c.get("/rider/reports", headers=RIDER).json()) == 1
+    assert "r1" not in str(store.reports)

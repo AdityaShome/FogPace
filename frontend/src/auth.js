@@ -15,7 +15,8 @@ export function decodeClaims(token) {
 }
 
 export function devLogin(role) {
-  const token = `${b64({ alg: "none" })}.${b64({ sub: "dev", "cognito:groups": [role] })}.`;
+  const sub = `dev-${Math.random().toString(16).slice(2, 10)}`;
+  const token = `${b64({ alg: "none" })}.${b64({ sub, "cognito:groups": [role] })}.`;
   return save({ token, role });
 }
 

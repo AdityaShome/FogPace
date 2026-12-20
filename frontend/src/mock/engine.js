@@ -26,6 +26,7 @@ const simRiders = (t) => Array.from({ length: 40 }, (_, i) => {
 });
 const alerts = [{ id: "al_demo1", junction_id: "J3", band: "very_dense", swap: { out: "O1", in: "O6" }, status: "pending" }];
 const reports = [];
+const addedOfficers = [];
 const saved = {};
 
 const hazardOf = (band) => ({ none: 0.1, shallow: 0.3, moderate: 0.5, dense: 0.75, very_dense: 0.95 })[band];
@@ -93,9 +94,20 @@ export const mock = {
   async junctionDetail(id) { return delay(detailOf(id, true)); },
   async riderJunctionDetail(id) { return delay(detailOf(id, false)); },
   async officers() {
-    return delay(officers.map(({ id, name, tier, skill, exposure_today }) => ({ id, name, tier, skill, exposure_today, weights: saved[id] ?? null })));
+    return delay([...officers, ...addedOfficers].map(({ id, name, tier, skill, exposure_today }) => ({ id, name, tier, skill, exposure_today, weights: saved[id] ?? null })));
+  },
+  async addOfficer(b) {
+    const all = [...officers, ...addedOfficers];
+    let n = all.length + 1;
+    while (all.some((o) => o.id === `O${n}`)) n++;
+    const o = { id: b.id || `O${n}`, name: b.name.trim(), age: b.age ?? 35, tier: b.tier || "standard", skill: +(b.skill ?? 0.75), exposure_today: +(b.exposure_today ?? 0), weights: null };
+    addedOfficers.push(o);
+    return delay({ id: o.id, name: o.name, tier: o.tier, skill: o.skill, exposure_today: o.exposure_today, weights: null });
   },
   async saveOfficerWeights(id, weights) { saved[id] = weights; return delay({ id, weights }); },
+  async zonesCities() { return delay([{ id: "bengaluru", name: "Bengaluru", state: "Karnataka", fog_band: "moderate" }]); },
+  async zonesCityJunctions() { return this.junctions(); },
+  async zonesJunctions() { return delay({ zoom: 5, count: 0, truncated: false, junctions: [] }); },
   async roster({ slots, officer_ids, weights, tier_overrides, officer_weights }) {
     const js = (await this.junctions()).sort((a, b) => b.hazard - a.hazard);
     if (officer_ids.length < js.length) {
@@ -110,7 +122,7 @@ export const mock = {
         partial_assignments: partial, unstaffed: partial.filter((a) => !a.officer_id).map(({ slot, junction_id }) => ({ slot, junction_id })),
       };
     }
-    const pool = officers.filter((o) => officer_ids.includes(o.id));
+    const pool = [...officers, ...addedOfficers].filter((o) => officer_ids.includes(o.id));
     const w = { skill: 0.25, ...(weights || {}) };
     const skillW = (o) => { const ow = (officer_weights || {})[o.id]; const own = ow === undefined ? saved[o.id] : ow; return own ? own.skill : w.skill; };
     const custom = pool.filter((o) => { const ow = (officer_weights || {})[o.id]; return (ow === undefined ? saved[o.id] : ow); }).map((o) => o.id);

@@ -1,3 +1,5 @@
+import hashlib
+import os
 import time
 import uuid
 from typing import Literal, Optional
@@ -27,6 +29,15 @@ SPEED_STOPPED_KMH = 5.0
 def coarse(x, step=0.005):
     """Round a coordinate to a ~500 m grid so a stored report cannot pinpoint a rider."""
     return round(round(x / step) * step, 3)
+
+
+def _reporter_hash(claims, junction_id):
+    """Opaque daily per-junction hash so one rider's repeat taps overwrite instead of inflating count."""
+    sub = claims.get("sub")
+    if not sub:
+        return None
+    salt = os.getenv("FOGPACE_REPORT_SALT") or time.strftime("%Y%m%d", time.gmtime())
+    return hashlib.sha256(f"{salt}:{sub}:{junction_id}".encode()).hexdigest()[:16]
 
 
 # Errors follow the contract: {error, message} with 400, 401 or 403.
@@ -79,6 +90,15 @@ class OfficerWeightsIn(BaseModel):
     weights: Optional[dict[str, float]] = None      # null clears the officer's own weights
 
 
+class OfficerIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    age: int = Field(default=35, ge=18, le=75)
+    tier: Literal["standard", "sensitive", "restricted"] = "standard"
+    skill: float = Field(default=0.75, ge=0.0, le=1.0)
+    exposure_today: float = Field(default=0.0, ge=0.0, le=24.0)
+    id: Optional[str] = Field(default=None, min_length=1, max_length=24, pattern=r"^[A-Za-z0-9_-]+$")
+
+
 class DecisionIn(BaseModel):
     action: Literal["approve", "dismiss"]
 
@@ -94,11 +114,12 @@ def health():
 
 
 @app.post("/reports", status_code=202)
-def post_report(r: ReportIn, _=Depends(require("rider"))):
+def post_report(r: ReportIn, claims=Depends(require("rider"))):
     if r.speed_kmh > SPEED_STOPPED_KMH:  # server-side check of the 'only when stopped' rule
         raise HTTPException(400, "Reports are accepted only when stopped")
     j = service.nearest_junction(store, r.lat, r.lng)
-    rid, exp = store.put_report(j["junction_id"], r.vis_class, lat=coarse(r.lat), lng=coarse(r.lng))
+    rhash = _reporter_hash(claims, j["junction_id"])
+    rid, exp = store.put_report(j["junction_id"], r.vis_class, lat=coarse(r.lat), lng=coarse(r.lng), reporter_hash=rhash)
     return {"report_id": rid, "expires_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(exp))}
 
 
@@ -185,7 +206,7 @@ def post_roster(body: RosterIn, _=Depends(require("police"))):
     try:
         if body.city and body.city != "bengaluru":
             try:
-                scores = zones.city_scores(body.city, [service.slot_hour(s) for s in body.slots])
+                scores = zones_api.city_scores(body.city, [service.slot_hour(s) for s in body.slots])
             except KeyError:
                 raise HTTPException(400, f"Unknown city: {body.city}")
         else:
@@ -224,6 +245,22 @@ def officers(_=Depends(require("police"))):
             for o in store.list_officers()]
 
 
+@app.post("/officers", status_code=201)
+def add_officer(body: OfficerIn, _=Depends(require("police"))):
+    existing = {o["id"] for o in store.list_officers()}
+    oid = body.id
+    if oid is None:
+        n = len(existing) + 1
+        while f"O{n}" in existing:
+            n += 1
+        oid = f"O{n}"
+    elif oid in existing:
+        raise HTTPException(400, f"Officer id already exists: {oid}")
+    o = store.put_officer({"id": oid, "name": body.name.strip(), "age": body.age, "tier": body.tier,
+                           "skill": round(body.skill, 2), "exposure_today": round(body.exposure_today, 2)})
+    return {**{k: o[k] for k in ("id", "name", "tier", "skill", "exposure_today")}, "weights": o.get("weights")}
+
+
 @app.put("/officers/{officer_id}/weights")
 def set_officer_weights(officer_id: str, body: OfficerWeightsIn, _=Depends(require("police"))):
     """Save an officer's own fitness weights (their role changed). null clears them."""
@@ -241,3 +278,11 @@ def set_officer_weights(officer_id: str, body: OfficerWeightsIn, _=Depends(requi
 def fusion(_=Depends(require("police"))):
     service.run_fusion(store)
     return {"junctions": len(store.junction_state)}
+
+
+@app.post("/internal/stations")  # Local/manual trigger for live Open-Meteo station fetch + fusion
+def refresh_stations(_=Depends(require("police"))):
+    from . import station_fetcher
+    written = station_fetcher.run(store)
+    service.run_fusion(store)
+    return {"written": written, "junctions": len(store.junction_state)}

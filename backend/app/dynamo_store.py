@@ -46,29 +46,44 @@ class DynamoStore:
         return [from_ddb(i) for i in items]
 
     # reports (DynamoDB TTL on expires_at; reads still filter, TTL deletes lazily)
-    def put_report(self, junction_id, vis_class, now=None, lat=None, lng=None):
+    def put_report(self, junction_id, vis_class, now=None, lat=None, lng=None, reporter_hash=None):
         now = now or time.time()
         rid = "rep_" + uuid.uuid4().hex[:10]
         item = {"junction_id": junction_id, "ts": now, "report_id": rid, "vis_class": vis_class,
                 "expires_at": int(now + REPORT_TTL_S)}
         if lat is not None:
             item.update(lat=lat, lng=lng)       # already coarsened by the caller
+        if reporter_hash:
+            item["reporter_hash"] = reporter_hash
         self.t_reports.put_item(Item=to_ddb(item))
         return rid, now + REPORT_TTL_S
+
+    @staticmethod
+    def _dedup_reports(items):
+        out, seen = [], {}
+        for i in sorted(items, key=lambda x: float(x["ts"])):
+            rh = i.get("reporter_hash")
+            if not rh:
+                out.append(i)
+            else:
+                seen[(i["junction_id"], rh)] = i
+        return out + list(seen.values())
 
     def live_reports(self, junction_id, now=None):
         from boto3.dynamodb.conditions import Key
         now = now or time.time()
         resp = self.t_reports.query(KeyConditionExpression=Key("junction_id").eq(junction_id)
                                     & Key("ts").gt(Decimal(str(now - REPORT_TTL_S))))
-        return [{"vis_class": i["vis_class"], "age_s": now - float(i["ts"])} for i in resp["Items"]]
+        return [{"vis_class": i["vis_class"], "age_s": now - float(i["ts"])}
+                for i in self._dedup_reports(resp["Items"])]
 
     def recent_reports(self, now=None):
         from boto3.dynamodb.conditions import Attr
         now = now or time.time()
         fe = Attr("expires_at").gt(Decimal(str(now))) & Attr("lat").exists()
+        rows = [i for i in self._scan(self.t_reports, FilterExpression=fe) if i["expires_at"] > now and "lat" in i]
         return [{"lat": i["lat"], "lng": i["lng"], "vis_class": i["vis_class"], "age_s": now - i["ts"]}
-                for i in self._scan(self.t_reports, FilterExpression=fe) if i["expires_at"] > now and "lat" in i]
+                for i in self._dedup_reports(rows)]
 
     # live riders (opt-in; keyed by session, TTL attribute expires_at; reads still filter)
     def put_live(self, session, label, lat, lng, speed_kmh, now=None):
@@ -106,6 +121,10 @@ class DynamoStore:
 
     def list_officers(self):
         return self._scan(self.t_officers)
+
+    def put_officer(self, officer):
+        self.t_officers.put_item(Item=to_ddb(officer))
+        return dict(officer)
 
     def set_officer_weights(self, oid, weights):
         if weights is None:

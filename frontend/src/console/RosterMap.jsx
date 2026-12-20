@@ -10,7 +10,7 @@ const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
 // Roster on a map, one hourly timestamp at a time: each junction shows the officer
 // posted there and the hazard expected at that hour. Step with the chips or press Play.
-export default function RosterMap({ junctions, assignments, slots, officerNames, focusOfficer = null }) {
+export default function RosterMap({ junctions, assignments, slots, officerNames, focusOfficer = null, active = true }) {
   const [i, setI] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [view3d, setView3d] = useState(false);
@@ -73,6 +73,12 @@ export default function RosterMap({ junctions, assignments, slots, officerNames,
       fitted.current = true;
     }
   }, [rows, officerNames, view3d, sel]); // eslint-disable-line
+
+  useEffect(() => {
+    if (!active) return;
+    const t = setTimeout(() => { map.current?.invalidateSize(); window.dispatchEvent(new Event("resize")); }, 0);
+    return () => clearTimeout(t);
+  }, [active, view3d]);
 
   useEffect(() => {
     if (!playing) return;

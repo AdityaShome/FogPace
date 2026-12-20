@@ -27,12 +27,18 @@ class MemoryStore:
                 self.officers[o["id"]] = o
 
     # reports (TTL 15 min, like DynamoDB TTL)
-    def put_report(self, junction_id, vis_class, now=None, lat=None, lng=None):
+    def put_report(self, junction_id, vis_class, now=None, lat=None, lng=None, reporter_hash=None):
         """lat/lng must already be coarsened by the caller (privacy: ~500 m grid)."""
         now = now or time.time()
         rid = "rep_" + uuid.uuid4().hex[:10]
-        self.reports.append({"report_id": rid, "junction_id": junction_id, "vis_class": vis_class,
-                             "ts": now, "expires_at": now + REPORT_TTL_S, "lat": lat, "lng": lng})
+        if reporter_hash:
+            self.reports = [r for r in self.reports
+                            if not (r["junction_id"] == junction_id and r.get("reporter_hash") == reporter_hash)]
+        row = {"report_id": rid, "junction_id": junction_id, "vis_class": vis_class,
+               "ts": now, "expires_at": now + REPORT_TTL_S, "lat": lat, "lng": lng}
+        if reporter_hash:
+            row["reporter_hash"] = reporter_hash
+        self.reports.append(row)
         return rid, now + REPORT_TTL_S
 
     def live_reports(self, junction_id, now=None):
@@ -87,6 +93,10 @@ class MemoryStore:
 
     def list_officers(self):
         return list(self.officers.values())
+
+    def put_officer(self, officer):
+        self.officers[officer["id"]] = dict(officer)
+        return self.officers[officer["id"]]
 
     def set_officer_weights(self, oid, weights):
         """Save (or clear, with None) an officer's own fitness weights."""

@@ -896,3 +896,28 @@ td.heat.gap span { color: #b91c1c; letter-spacing: .06em; font-size: .8rem; }
 [data-theme="dark"] .lr-ghead b[style*="#7c3aed"] { color: #a78bfa !important; }
 [data-theme="dark"] .lr-ghead b[style*="#2563eb"] { color: #60a5fa !important; }
 [data-theme="dark"] .lr-graphs .lr-graph:first-child .lr-ghead b { color: #94a3b8 !important; }
+
+/* Dark theme: every text-like input and textarea (plain text boxes were left light grey) */
+[data-theme="dark"] input:not([type]),
+[data-theme="dark"] input[type=text],
+[data-theme="dark"] input[type=tel],
+[data-theme="dark"] input[type=url],
+[data-theme="dark"] input[type=number],
+[data-theme="dark"] input[type=email],
+[data-theme="dark"] input[type=password],
+[data-theme="dark"] input[type=search],
+[data-theme="dark"] textarea,
+[data-theme="dark"] select,
+[data-theme="dark"] .myprofile input:not([type=checkbox]):not([type=range]),
+[data-theme="dark"] .myprofile select {
+  background: #0b1118;
+  border: 1px solid #334155;
+  color: var(--ink);
+}
+[data-theme="dark"] input::placeholder, [data-theme="dark"] textarea::placeholder { color: #64748b; opacity: 1; }
+[data-theme="dark"] input:focus, [data-theme="dark"] textarea:focus, [data-theme="dark"] select:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, .35); outline: none; }
+[data-theme="dark"] input::selection, [data-theme="dark"] textarea::selection { background: #2563eb; color: #fff; }
+[data-theme="dark"] .myprofile fieldset { border-color: #263444; }
+[data-theme="dark"] .shiftlist li { background: var(--surface2); border-color: var(--line); color: var(--ink); }
+[data-theme="dark"] .shiftlist li.now { background: rgba(127, 29, 29, .35); }
+[data-theme="dark"] .shiftlist li.next { background: rgba(30, 58, 138, .35); }
